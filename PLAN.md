@@ -53,11 +53,13 @@ header and styling. They are plain HTML rather than Jekyll, because the content 
 papers/2026.jsonl        one line per boarded paper: number, title, authors, abstract,
                          arXiv categories, boards, date added, journal-club flag
 skips/2026.jsonl         arXiv number and date only
+skipped.json             full entries of the last two weeks of skips, so they can be put back
 queue.json               papers waiting for you, with predicted boards and citations
 decisions/<time>.json    one file per Submit, merged and then removed
 citations.json           arXiv number -> which of your papers it cites
 model/                   trained classifier
-.github/workflows/       nightly.yml, submit.yml, backfill.yml
+state.json               when the feed last had papers
+.github/workflows/       update.yml: nightly, on submit, and back-dating
 ```
 
 These are text files, so git can show and undo each change. `data/papers.db` stays on your Mac for
@@ -92,7 +94,10 @@ out of the "no" examples, because you did not really skip them.
 
 **Check:** no missing titles or abstracts; board counts match Feedly.
 
-### 1. Classifier
+### 1. Classifier (postponed until the downloads finish)
+
+The rest is built to work without it. Until then the queue is sorted by arXiv category, with
+papers citing you first. It plugs in at `scripts/predict.py`.
 
 - `train.py`: TF-IDF on title, abstract, authors and arXiv categories, with one logistic
   regression for "relevant" and one per board.
@@ -104,32 +109,38 @@ out of the "no" examples, because you did not really skip them.
 
 **Check:** beats the titles-only result (top 20% of the feed holds 81% of your papers).
 
-### 2. Nightly job and back-dating
+### 2. Nightly job and back-dating (built, not yet running on GitHub)
 
-- `fetch_rss.py`: reads the feed; includes new papers and cross-lists, ignores replacements.
-- `backfill.py --from 2026-12-01 --to 2026-12-10`: same path, using the arXiv API. It can also be
-  started from the GitHub app on your phone.
+- `ingest.py`: reads the feed; includes new papers and cross-lists, ignores replacements.
+- `ingest.py --from 2026-12-01 --to 2026-12-10`: same path, using the arXiv API. It can also be
+  started from GitHub in a browser.
 - Both add to `queue.json` and skip anything already queued, boarded or skipped.
 - Runs about 2 am Eastern, with a second try about 6 am. The second run adds nothing if the first
   worked. An empty feed is normal on weekends and holidays.
-- If no papers arrive for four days, the job fails on purpose so that GitHub emails you.
+- If no papers arrive for six days (longer than the Christmas break), the job fails on purpose so that GitHub emails you.
 
 **Check:** run twice, no duplicates; back-date a week and compare with your Feedly history.
 
-### 3. Triage page
+### 3. Triage page (built, tested on this computer only)
 
 - List view and card view (swipe or buttons) over the same queue.
-- Each paper shows title, authors, abstract, board buttons, **Skip**, and a **Journal club** star.
+- Each paper shows title, authors, abstract, one category button that opens a checklist,
+  **Mark as read** (list view), **Later**, and a **Journal club** star.
+- **Skipping needs no tap.** Going past a paper (scrolling it off the top, or Next in cards) or
+  **Mark as read** reviews it. Reviewed papers without a category or star are skipped; **Later** keeps one in the queue.
+- A "Reviewed up to here" line shows the place, and "Start from here" moves it back.
 - Sorted with predicted boards first, then by relevance.
 - Choices are saved on the phone as you go, so closing the page loses nothing.
-- **Submit** asks what to do with papers you did not touch: skip them, or keep them for next time.
-  Pre-selected boards you never looked at are not saved without that confirmation.
+- **Submit works at any point** and covers only what you reviewed. "Finish" also skips the rest.
+- Going past a paper with a pre-selected board saves it there. Ones you have not reached are never
+  saved automatically.
+- **Recently skipped** lists two weeks of skips, each with a "Put back" button.
 - Submitted papers leave the queue. Papers that arrived in the meantime stay.
 
 **Check:** submit from your phone, see it in the private repo; submit twice, nothing is duplicated;
 with no signal, choices survive.
 
-### 4. Citations to your papers
+### 4. Citations to your papers (built)
 
 - Nightly ADS query for new papers citing your library, reusing `ads_fun/ads_citations.py`.
 - Badge on the paper: "cites Ji et al. 2016, ...".
@@ -137,7 +148,7 @@ with no signal, choices survive.
 
 **Check:** compare a month with `ads_citations.py recent`.
 
-### 5. Public pages
+### 5. Public pages (built; comments need giscus set up)
 
 - **Journal club**: papers you added in the last month. Shows starred papers; a switch shows all.
 - **Everything**: all boarded papers, with search.
@@ -146,7 +157,7 @@ with no signal, choices survive.
 
 **Check:** nothing from skips, queue or predictions appears in the published files.
 
-### 6. README
+### 6. README (written)
 
 Setup from scratch, renewing the token, back-dating, and yearly retraining.
 

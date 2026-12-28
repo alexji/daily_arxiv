@@ -1,0 +1,80 @@
+# daily_arxiv
+
+A personal astro-ph reader. Every night it collects new papers. I sort them from my phone, and the
+ones I keep appear on a public [journal club page](https://alexji.com/daily_arxiv/).
+
+- **This repo** has the code and website.
+- **`daily_arxiv_data`** (private) has the papers, skipped papers and waiting queue, and runs the
+  nightly job.
+
+`PLAN.md` explains the design and `OPTIONS.md` the alternatives. Automatic board suggestions are not
+built yet; `scripts/predict.py` is where they will plug in.
+
+## Try it on this computer
+
+Needs Python 3.9 or newer and nothing else.
+
+```
+python scripts/dev_server.py --data path/to/a/copy/of/the/data
+```
+
+Open http://127.0.0.1:8000/triage/ and sign in with `test`. Use a copy, because Submit changes it.
+
+Tests: `python -m unittest discover tests`
+
+## Setup
+
+### 1. Fill the private repo
+
+```
+python scripts/import_feedly.py              # Feedly export -> data/papers.db
+python scripts/fetch_arxiv.py                # metadata from arXiv (slow, can be resumed)
+git clone https://github.com/alexji/daily_arxiv_data ../daily_arxiv_data
+python scripts/seed_data.py --data ../daily_arxiv_data
+cp -R data_repo/.github ../daily_arxiv_data/
+```
+
+Then commit and push `../daily_arxiv_data`.
+
+### 2. Keys for the nightly job
+
+The job needs two secrets in the private repo (Settings > Secrets and variables > Actions):
+
+| Secret | What it is |
+|---|---|
+| `PUBLIC_DEPLOY_KEY` | private half of an SSH key whose public half is a deploy key, **with write access**, on `daily_arxiv` |
+| `ADS_API_TOKEN` | your ADS key |
+
+### 3. Turn on the website
+
+Run the job once (private repo > Actions > Update > Run workflow). Then in `daily_arxiv` choose
+Settings > Pages > Deploy from a branch > `gh-pages`, folder `/ (root)`.
+
+### 4. Your phone
+
+1. On GitHub: Settings > Developer settings > Fine-grained tokens > Generate new token.
+2. Repository access: **Only select repositories**, then `daily_arxiv_data`.
+3. Permissions: **Contents: Read and write**. Nothing else.
+4. Open https://alexji.com/daily_arxiv/triage/ on the phone and paste the token.
+
+When the token expires the page asks for a new one. If you lose the phone, delete the token on
+GitHub.
+
+### 5. Comments (optional)
+
+Enable Discussions on `daily_arxiv`, install the [giscus app](https://github.com/apps/giscus), get
+the IDs from [giscus.app](https://giscus.app), and fill in `GISCUS` in `web/config.js`.
+
+## Everyday use
+
+- **The job runs by itself** at about 2:30 and 6:30 am Eastern (an hour later in summer), and after
+  every Submit. GitHub emails you if it fails.
+- **Triage:** scroll (or press Next) past papers you do not want, or press "Mark as read"; they are skipped when you submit. Pick
+  categories or a star for the ones you do. Submit whenever you like: papers you have not reached stay.
+- **Skipped by mistake?** Use "Recently skipped" within two weeks.
+- **Missed days** add up in the queue until you submit.
+- **Back-dating:** private repo > Actions > Update > Run workflow, and fill in both dates. These are
+  submission dates, so start a few days before the gap.
+- **Changing boards:** edit `web/boards.json`. Only add names; renaming one also means editing the
+  saved papers.
+- **Undoing a mistake:** every change is a commit in the private repo.

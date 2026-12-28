@@ -1,0 +1,122 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<rss xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" version="2.0">
+  <channel>
+    <title>astro-ph updates on arXiv.org</title>
+    <link>http://rss.arxiv.org/rss/astro-ph</link>
+    <description>astro-ph updates on the arXiv.org e-print archive.</description>
+    <atom:link href="http://rss.arxiv.org/rss/astro-ph" rel="self" type="application/rss+xml"/>
+    <docs>http://www.rssboard.org/rss-specification</docs>
+    <language>en-us</language>
+    <lastBuildDate>Mon, 01 Dec 2025 05:00:14 +0000</lastBuildDate>
+    <managingEditor>rss-help@arxiv.org</managingEditor>
+    <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+    <skipDays>
+      <day>Saturday</day>
+      <day>Sunday</day>
+    </skipDays>
+    <item>
+      <title>Cosmological Constraints on 4D Einstein-Gauss-Bonnet Gravity and Kaniadakis Holographic Dark Energy: Implications for Black Hole Shadows</title>
+      <link>https://arxiv.org/abs/2511.21789</link>
+      <description>arXiv:2511.21789v1 Announce Type: new 
+Abstract: The direct imaging of black holes by the Event Horizon Telescope (EHT) enables precision tests of gravity in the strong-field regime. We investigate the cosmological evolution and optical appearance of black holes in 4D Einstein-Gauss-Bonnet (EGB) gravity coupled with Kaniadakis Holographic Dark Energy (KHDE). Utilizing Cosmic Chronometers (CC) and Type Ia Supernovae (SNIa) datasets, we constrain model parameters via Markov Chain Monte Carlo (MCMC) analysis. Results indicate that the late-time universe statistically favors a phantom-like equation of state ($c \approx 0.704$). Regarding the EGB coupling $\alpha$, although data favor a positive value, the parameter space permits negative values down to a theoretical stability cut-off at $\alpha \approx -0.03$. While the best-fit suggests deviation, results remain consistent with General Relativity ($\alpha=0$) within the $2\sigma$ confidence level. Based on these constraints, we model the secular mass accretion history (treating accretion efficiency as a phenomenological constant) and compute the shadow radius evolution. We find that in a realistic dispersive plasma environment, refractive effects significantly mask intrinsic gravitational and dark energy signatures, causing global shadow shrinkage. Nevertheless, a characteristic systematic intrinsic deviation of $\sim 1\%$--$1.5\%$ (under a conservative accretion scenario) persists at redshifts $z \lesssim 1.5$ relative to standard $\Lambda$CDM predictions. These findings suggest that despite environmental dominance, precise statistical analyses of shadow populations could disentangle these subtle dynamic dark energy signals from the standard cosmological paradigm.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2511.21789v1</guid>
+      <category>astro-ph.CO</category>
+      <category>hep-th</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:rights>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</dc:rights>
+      <dc:creator>Xiang-Qian Li, Hao-Peng Yan, Xiao-Jun Yue</dc:creator>
+    </item>
+    <item>
+      <title>Globules and pillars in Cygnus X IV. Velocity-resolved [OI] 63 mu map of a peculiar proplyd-like object</title>
+      <link>https://arxiv.org/abs/2511.21800</link>
+      <description>arXiv:2511.21800v1 Announce Type: new 
+Abstract: We investigated an isolated, globule-shaped object (0.37x0.11 pc), located near the centre of the Cygnus OB2 cluster and named proplyd #7 in optical observations. The source can be a massive star (with or without disc) with a HII region or a G-type T Tauri star with a photo-evaporating disc, embedded in a molecular envelope. We obtained a map of the OI line at 63 micron with 6" angular resolution and employed archival data of the CII 158 micron line (14" resolution), using the upGREAT heterodyne receiver aboard SOFIA. We also collected IRAM 30m CO data at 1mm (11" resolution). All the lines were detected across the whole object. The peak integrated OI emission of ~5 K km/s is located ~10" west of an embedded YSO. The OI and CII data near the source show bulk emission at ~11 km/s and a line wing at ~13 km/s, while the 12CO 2-1 data reveal additional blue-shifted high-velocity emission. The KOSMA-tau PDR model can explain the emissions in the tail with a low external UV field (&lt;350 Go, mostly consistent with our UV field estimates), but not at the location of the YSO. There, the high line intensities and increased line widths for all lines and a possible bipolar CO outflow suggest the presence of a protostellar disc. However, the existence of a thermal HII region, revealed by combining existing and new radio continuum data, points towards a massive star - and not a T Tauri-type one. We derived molecular and atomic gas masses of ~20 Msun and a few Msun, respectively. The photo-evaporation (only considering external illumination) lifetime of 1.6x10^5 yrs is shorter than the free-fall lifetime of 5.2x10^5 yrs; thus, we find that proplyd #7 might not have had the time to produce many more stars.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2511.21800v1</guid>
+      <category>astro-ph.GA</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:rights>http://creativecommons.org/licenses/by-nc-nd/4.0/</dc:rights>
+      <arxiv:DOI>10.1051/0004-6361/202557227</arxiv:DOI>
+      <dc:creator>N. Schneider (I. Physik. Institut, Universit\"at zu K\"oln, Germany), S. Dannhauer (I. Physik. Institut, Universit\"at zu K\"oln, Germany, MPIfR Bonn, Germany), E. Keilmann (I. Physik. Institut, Universit\"at zu K\"oln, Germany), S. Kabanovic (I. Physik. Institut, Universit\"at zu K\"oln, Germany), T. Topkaras (I. Physik. Institut, Universit\"at zu K\"oln, Germany), V. Ossenkopf-Okada (I. Physik. Institut, Universit\"at zu K\"oln, Germany), R. Higgins (I. Physik. Institut, Universit\"at zu K\"oln, Germany), A. Brunthaler (MPIfR Bonn, Germany), Won-Ju Kim (I. Physik. Institut, Universit\"at zu K\"oln, Germany, MPIfR Bonn, Germany), F. Comeron (ESO, Garching, Germany), M. Roellig (Physikalischer Verein, Frankfurt, Germany, I. Physik. Institut, Universit\"at zu K\"oln, Germany), T. Csengeri (LAB Universite de Bordeaux, Pessac, France), R. Simon (I. Physik. Institut, Universit\"at zu K\"oln, Germany), Y. Okada (I. Physik. Institut, Universit\"at zu K\"oln, Germany), M. Justen (I. Physik. Institut, Universit\"at zu K\"oln, Germany), S. A. Dzib (MPIfR Bonn, Germany), G. N. Ortiz-Le\'on (Instituto Nacional de Astrof\'isica, Puebla, Mexico)</dc:creator>
+    </item>
+    <item>
+      <title>Effects of Resolution and Local Stability on Galactic Disks: I. Multiple Spiral Mode Formation via Swing Amplification</title>
+      <link>https://arxiv.org/abs/2511.21805</link>
+      <description>arXiv:2511.21805v1 Announce Type: new 
+Abstract: We investigate the formation of multiple spiral modes in Milky Way-like disk-halo systems without explicitly exciting perturbations. We explore how numerical resolution, the level of local disk stability, and the presence of a live halo influence both the initial appearance and the subsequent evolution of these modes. To characterize spiral structure, we compute Fourier amplitudes for modes $m=1$-$6$. In marginally unstable, lower-resolution disks ($N_\star=5\times10^6$, $N_{\rm DM}=1.14\times10^7$), faint features appear within the first $0.5$ Gyr due to numerical noise, in contrast to high-resolution models where perturbations emerge later. Across all sufficiently resolved, live-halo models with $m_{\rm DM}/m_\star \le 10$, the spirals exhibit a cascading sequence in both mode number and radius: higher-$m$ modes form and decay first, followed by the delayed emergence of lower-$m$ modes, with an inward drift of the activity's epicenter. This behavior reflects a combination of local swing amplification, which explains the initial growth of short-wavelength modes, and interference between coexisting long-lived spiral modes, which accounts for the recurrent short-timescale amplitude modulations. In contrast, models with a fixed halo potential or coarse halo resolution ($N_{\rm DM}=1.14\times10^6$ and $m_{\rm DM}/m_\star=100$) show strong early spirals but lack this coherent cascading behavior, owing to excessive shot noise and insufficient halo responsiveness. The $m=3$ mode plays a transitional role, marking the onset of angular-momentum transport in the inner disk that precedes bar formation, a process absent in fixed-potential models. Our results show that a live halo with appropriate mass resolution provides the gravitational response needed to sustain and regenerate multi-mode spiral structure, even though the total angular-momentum exchange remains small.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2511.21805v1</guid>
+      <category>astro-ph.GA</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:rights>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</dc:rights>
+      <dc:creator>SungWon Kwak, Ivan Minchev, Christoph Pfrommer, Matthias Steinmetz, Sukyoung K. Yi</dc:creator>
+    </item>
+    <item>
+      <title>Asteroseismic detection of an internal magnetic field in the B0.5V pulsator HD 192575</title>
+      <link>https://arxiv.org/abs/2511.21812</link>
+      <description>arXiv:2511.21812v1 Announce Type: new 
+Abstract: Internal magnetic fields are an elusive component of stellar structure. However, they can play an important role in stellar structure and evolution models through efficient angular momentum transport and their impact on internal mixing. We strive to explain the 9 components of one frequency multiplet, identified as a low-order quadrupole gravity mode detected in the light curve of the beta Cep pulsator HD 192575 assembled by the Transiting Exoplanet Survey Satellite (TESS). We update the frequencies of the quadrupole mode under investigation using a standard prewhitening method applied to the 1951.46 d TESS light curve, showing that an internal magnetic field is required to simultaneously explain all 9 components. We implement theoretical pulsation computations applicable to the low-order modes of a beta Cep pulsator including the Coriolis force, as well as a magnetic field that is misaligned with respect to the rotation axis. We apply the theoretical description to perform asteroseismic modelling of the amplitudes and frequencies in the multiplet of the quadrupole g-mode of this evolved beta Cep star. Pulsation predictions based on the measured internal rotation frequency of the star cannot explain the observed 9-component frequency splittings of the quadrupole low-order gravity mode. By contrast, we show that the combined effect of the Coriolis force caused by the near-core rotation with a period of about 5.3 d and the Lorentz force due to an internal inclined magnetic field with a maximum strength of around 24 kG does provide a proper explanation of the 9 multiplet frequencies and their relative amplitudes. Given the stellar mass of about 12 solar masses, this work presents the detection and magneto-gravito-asteroseismic modelling of a stable internal magnetic field buried inside an evolved rotating supernova progenitor.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2511.21812v1</guid>
+      <category>astro-ph.SR</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>new</arxiv:announce_type>
+      <dc:rights>http://creativecommons.org/licenses/by/4.0/</dc:rights>
+      <dc:creator>Jelle Vandersnickt, Vincent Vanlaer, Mathijs Vanrespaille, Conny Aerts</dc:creator>
+    </item>
+    <item>
+      <title>A Comprehensive Study of WIMP Models Explaining the Fermi-LAT Galactic Center Excess</title>
+      <link>https://arxiv.org/abs/2511.21808</link>
+      <description>arXiv:2511.21808v1 Announce Type: cross 
+Abstract: The Galactic Center excess (GCE) of GeV $\gamma$ rays may hint at dark matter (DM), yet its origin remains debated. Motivated by this, we survey weakly interacting massive particle (WIMP) models that can fit the GCE while satisfying relic-density, direct-detection (DD), and indirect-detection (ID) bounds. We group candidates into hadronic (Higgs portals; simplified scalar/vector mediators), leptonic ($U(1)_{L_i-L_j}$), and mixed ($U(1)_{B-L}$, $Z$-portal) classes. Across all cases, present DD and dwarf-spheroidal $\gamma$-ray limits exclude wide regions, leaving mainly narrow resonant funnels with $m_{\rm DM}\!\simeq\! m_{\rm med}/2$ and portal couplings $\ll 1$. In hadronic setups, scalar and vector Higgs portals survive only in a thin strip near $m_h/2\simeq62.5$ GeV with portal couplings $\sim 10^{-4}$, while the Dirac Higgs and $Z$ portals are essentially excluded. The UV-complete vector Higgs portal retains resonant bands whose viable portal strength depends on the mixing angle. Simplified scalars allow small windows for complex-scalar or vector DM; Dirac DM is strongly disfavored, whereas a pseudoscalar with Dirac DM remains viable over a broader parameter range. For a simplified $Z'$ mediator, a pure vector coupling leaves only a marginal region, while pure axial is excluded by DD/ID bounds. In leptonic scenarios, inverse-Compton emission is essential: $L_\mu-L_e$ (and, to a lesser extent, $B\!-\!L$) fits the GCE with near-thermal cross sections, while $L_\mu-L_\tau$ is disfavored. Overall, viable WIMP explanations are constrained to finely tuned resonant regime, with leptophilic vectors and pseudoscalar portals emerging as the most robust options.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2511.21808v1</guid>
+      <category>hep-ph</category>
+      <category>astro-ph.HE</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>cross</arxiv:announce_type>
+      <dc:rights>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</dc:rights>
+      <dc:creator>Chuiyang Kong, Mattia Di Mauro</dc:creator>
+    </item>
+    <item>
+      <title>Bubble Nucleation from Boson Star Collapse</title>
+      <link>https://arxiv.org/abs/2511.21826</link>
+      <description>arXiv:2511.21826v1 Announce Type: cross 
+Abstract: We present a new classical mechanism for nucleation of bubbles of true vacuum. The mechanism arises when dense boson stars form in the false vacuum. As the boson stars collapse due to attractive self-interactions, the field inside the stars core is enhanced beyond the potential barrier. Subsequently the stars explode as true vacuum bubbles, and induce a cosmological phase transition. The mechanism raises the possibility that a vacuum that is stable against quantum tunneling can be vulnerable to ``astrophysical'' processes.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2511.21826v1</guid>
+      <category>hep-ph</category>
+      <category>astro-ph.CO</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>cross</arxiv:announce_type>
+      <dc:rights>http://creativecommons.org/licenses/by/4.0/</dc:rights>
+      <dc:creator>Aleksandr Azatov, Takeshi Kobayashi, Nicklas Ramberg</dc:creator>
+    </item>
+    <item>
+      <title>Observational constraints of diffusive dark-fluid cosmology</title>
+      <link>https://arxiv.org/abs/2301.02913</link>
+      <description>arXiv:2301.02913v4 Announce Type: replace 
+Abstract: In this manuscript, we investigate late-time cosmology and the evolution of cosmic structures using an interacting dark fluid model in which dark matter (DM) and dark energy (DE) interact through a diffusive mechanism. To provide a comprehensive understanding, we derive the background evolution and perturbation equations within this model and obtain cosmological parameters through MCMC simulations. We use recent measurements for statistical analysis and constrain the parameters $H_0$ in km/s/Mpc, $\Omega_m$, $r_d$, $M$, $\sigma_8$, $S_8$, and the interaction term $Q_{dm}$. From the constrained values of $Q_{dm}$, we show that the diffusive model is a promising alternative DE model, capable of driving late-time cosmic acceleration due to energy exchange from DM to DE. State-finder diagnostics indicate that the model behaves like a Chaplygin gas when energy transfers from DM to DE during the Universe's expansion. We also investigate the growth of density contrast, finding $\delta_m(z)\gg\delta_{de}(z)$, which highlights the dominant role of DM in structure formation. Redshift space distortion and growth rate analysis show that minor deviations from $\Lambda$CDM at low redshifts, with larger differences at higher redshifts, indicate the impact of energy diffusion on early structure growth. Finally, we perform a detailed statistical analysis, including ${\mathcal{L}(\hat{\Theta}|data)}$, $\chi^2$, $\rm{AIC}$, and $\rm{BIC}$, which strongly supports the proposed diffusive dark-fluid model.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2301.02913v4</guid>
+      <category>astro-ph.CO</category>
+      <category>gr-qc</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>replace</arxiv:announce_type>
+      <dc:rights>http://creativecommons.org/licenses/by/4.0/</dc:rights>
+      <dc:creator>Shambel Sahlu, Upala Mukhopadhyay, Remudin R. Mekuria, Amare Abebe</dc:creator>
+    </item>
+    <item>
+      <title>Wideband search for axionlike dark matter using octupolar nuclei in a crystal</title>
+      <link>https://arxiv.org/abs/2410.02218</link>
+      <description>arXiv:2410.02218v2 Announce Type: replace-cross 
+Abstract: Most of the matter in the universe is in the form of dark matter, that has evaded detection so far. ALPs -- ultralight axionlike particles -- are a class of dark matter candidates that produce measurable signatures in the form of oscillating violations of discrete symmetries in nuclei. We report results from a search for an oscillating parity-odd time-reversal-odd nuclear Schiff moment of $^{153}$Eu ions in a crystal, which leads to constraints on ALP-gluon coupling strength across a wide band spanning eight decades in ALP mass.</description>
+      <guid isPermaLink="false">oai:arXiv.org:2410.02218v2</guid>
+      <category>physics.atom-ph</category>
+      <category>astro-ph.CO</category>
+      <category>hep-ph</category>
+      <category>nucl-ex</category>
+      <pubDate>Mon, 01 Dec 2025 00:00:00 -0500</pubDate>
+      <arxiv:announce_type>replace-cross</arxiv:announce_type>
+      <dc:rights>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</dc:rights>
+      <dc:creator>Mingyu Fan, Bassam Nima, Aleksandar Radak, Gonzalo Alonso-\'Alvarez, Amar Vutha</dc:creator>
+    </item>
+  </channel>
+</rss>

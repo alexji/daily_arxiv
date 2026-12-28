@@ -2,7 +2,7 @@
 feedly*
 
 # Private or rebuilt locally: database, logs
-data/
+/data/
 
 # Never commit credentials
 .env
@@ -11,6 +11,7 @@ data/
 __pycache__/
 *.pyc
 .venv/
+_site/
 .ipynb_checkpoints/
 .DS_Store
 .~/

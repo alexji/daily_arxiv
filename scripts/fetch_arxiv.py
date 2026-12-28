@@ -47,27 +47,19 @@ def parse(xml):
     return rows
 
 
-def fetch(ids, tries=8):
-    # max_results matters: without it the API returns only 10 entries.
-    query = urllib.parse.urlencode({"id_list": ",".join(ids), "max_results": len(ids)}, safe=",/")
+def request(params, tries=8):
+    """GET the API and return the XML, waiting out rate limits. HTTP 400/414 are raised at once."""
+    query = urllib.parse.urlencode(params, safe=",/")
     req = urllib.request.Request(f"{API}?{query}", headers={"User-Agent": "daily-arxiv/0.1"})
     wait = 30
     for attempt in range(1, tries + 1):
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
-                return parse(r.read())
+                xml = r.read()
+            ET.fromstring(xml)       # a truncated reply counts as a failure
+            return xml
         except (urllib.error.URLError, TimeoutError, ConnectionError, ET.ParseError) as err:
             code = getattr(err, "code", None)
-            if code in (400, 414):   # URL too long, or one bad id: split to isolate it
-                time.sleep(4)
-                if len(ids) == 1:
-                    print(f"  arXiv rejects id {ids[0]}", flush=True)
-                    return []
-                print(f"  {err}; splitting batch of {len(ids)}", flush=True)
-                half = len(ids) // 2
-                first = fetch(ids[:half])
-                time.sleep(4)
-                return first + fetch(ids[half:])
             if attempt == tries or (code and code not in (429, 500, 502, 503, 504)):
                 raise
             retry_after = err.headers.get("Retry-After", "") if code else ""
@@ -75,6 +67,25 @@ def fetch(ids, tries=8):
             print(f"  {err}; waiting {pause}s", flush=True)
             time.sleep(pause)
             wait = min(wait * 2, 600)
+
+
+def fetch(ids):
+    # max_results matters: without it the API returns only 10 entries.
+    try:
+        return parse(request({"id_list": ",".join(ids), "max_results": len(ids)}))
+    except urllib.error.HTTPError as err:
+        if err.code not in (400, 414):
+            raise
+        time.sleep(4)
+        if len(ids) == 1:
+            print(f"  arXiv rejects id {ids[0]}", flush=True)
+            return []
+        # URL too long, or one bad id: split to isolate it
+        print(f"  {err}; splitting batch of {len(ids)}", flush=True)
+        half = len(ids) // 2
+        first = fetch(ids[:half])
+        time.sleep(4)
+        return first + fetch(ids[half:])
 
 
 def main():

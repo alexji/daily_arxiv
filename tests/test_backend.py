@@ -1,0 +1,202 @@
+"""Run with: python -m unittest discover tests"""
+import json
+import sys
+import tempfile
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+
+import build_site  # noqa: E402
+import citations  # noqa: E402
+import ingest  # noqa: E402
+from latex import to_text  # noqa: E402
+from merge_decisions import merge  # noqa: E402
+from store import Store  # noqa: E402
+
+
+def paper(i, **kw):
+    return {"id": i, "title": f"T {i}", "authors": "A B, C D", "abstract": "abs", "categories": "astro-ph.GA",
+            "primary": "astro-ph.GA", "type": "new", **kw}
+
+
+def no_lookup(ids):
+    raise AssertionError(f"unexpected arXiv request for {ids}")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name) / "data"
+        self.dir.mkdir()
+        self.store = Store(self.dir)
+
+    def decide(self, name, decisions, submitted="2026-12-20T00:00:00Z"):
+        (self.dir / "decisions").mkdir(exist_ok=True)
+        (self.dir / "decisions" / name).write_text(json.dumps({"submitted": submitted, "decisions": decisions}))
+
+
+class Latex(unittest.TestCase):
+    def test_accents_outside_math_only(self):
+        for tex, want in {
+            r"Fern\'andez": "Fernández", r"Amor\'in": "Amorín", r"Garc\'{\i}a": "García", r"{\'E}": "É",
+            r"M\"uller \"{O}": "Müller Ö", r"Fran\c{c}ois": "François", r"\v{S}ime\v cek": "Šimeček",
+            r"Wo\'zniak, \L ukasz": "Woźniak, Łukasz", r"Stra\ss e": "Straße", r"S\o{}ren": "Søren",
+            r"\textit{Gaia} at 5\%": "Gaia at 5%", r"$\dot{M}\,\'a$ and \'a": r"$\dot{M}\,\'a$ and á",
+            r"\(\alpha\) \cite{x}": r"\(\alpha\) \cite{x}", "plain": "plain", None: "",
+        }.items():
+            self.assertEqual(to_text(tex), want)
+
+
+class Ingest(Base):
+    def test_rss_keeps_new_and_cross_only(self):
+        found = ingest.parse_rss((HERE / "fixtures" / "rss.xml").read_bytes())
+        self.assertEqual([p["type"] for p in found], ["new"] * 4 + ["cross"] * 2)
+        for p in found:
+            self.assertTrue(p["title"] and p["authors"] and p["primary"])
+            self.assertNotIn("Announce Type", p["abstract"])
+            self.assertRegex(p["id"], r"^\d{4}\.\d{5}$")
+
+    def test_repeat_adds_nothing_and_known_papers_are_left_out(self):
+        self.store.save_skips({"2612.00001": {"id": "2612.00001", "at": "x"}})
+        found = [paper("2612.00001"), paper("2612.00002"), paper("2612.00002")]
+        self.assertEqual(ingest.add_to_queue(self.store, found), 1)
+        self.assertEqual(ingest.add_to_queue(self.store, found), 0)
+        ingest.add_to_queue(self.store, [paper("2612.00003")])     # missed days accumulate
+        self.assertEqual([p["id"] for p in self.store.queue()], ["2612.00002", "2612.00003"])
+
+    def test_range_pages_and_retries_empty_page(self):
+        def page(ids, total):
+            entries = "".join(f"<entry><id>http://arxiv.org/abs/{i}v1</id><title>t</title><summary>s</summary>"
+                              "<author><name>A</name></author><category term='astro-ph.GA'/></entry>" for i in ids)
+            return (f"<feed xmlns='http://www.w3.org/2005/Atom' xmlns:o='http://a9.com/-/spec/opensearch/1.1/'>"
+                    f"<o:totalResults>{total}</o:totalResults>{entries}</feed>").encode()
+        pages, asked = [page(["2612.00001", "2612.00002"], 3), page([], 3), page(["2612.00003"], 3)], []
+
+        def get(params):
+            asked.append(params)
+            return pages[len(asked) - 1]
+        found = ingest.search_range(date(2026, 12, 1), date(2026, 12, 2), get=get, delay=0)
+        self.assertEqual(len(found), 3)
+        self.assertEqual([a["start"] for a in asked], [0, 2, 2])
+        self.assertIn("submittedDate:[202612010000 TO 202612022359]", asked[0]["search_query"])
+
+
+class Merge(Base):
+    def test_board_star_skip_and_keep(self):
+        self.store.save_queue([paper(f"2612.0000{n}") for n in range(1, 5)])
+        self.decide("a.json", [{"id": "2612.00001", "boards": ["IMF", "Galaxies"], "star": True},
+                               {"id": "2612.00002", "boards": [], "star": False},
+                               {"id": "2612.00003", "boards": [], "star": True}])
+        self.assertEqual(merge(self.store, no_lookup), ({"boarded": 2, "skipped": 1, "requeued": 0}, []))
+        papers = self.store.papers()
+        self.assertEqual(papers["2612.00001"]["boards"], ["Galaxies", "IMF"])
+        self.assertTrue(papers["2612.00003"]["star"])
+        self.assertEqual(set(self.store.skips()), {"2612.00002"})
+        self.assertEqual([p["id"] for p in self.store.queue()], ["2612.00004"])
+        self.assertEqual(list((self.dir / "decisions").iterdir()), [])
+
+    def test_same_submission_twice_changes_nothing(self):
+        self.store.save_queue([paper("2612.00001")])
+        choice = [{"id": "2612.00001", "boards": ["IMF"], "star": False}]
+        self.decide("a.json", choice)
+        merge(self.store, no_lookup)
+        before = self.store.papers()
+        self.decide("b.json", choice, submitted="2026-12-25T00:00:00Z")
+        merge(self.store, no_lookup)
+        self.assertEqual(self.store.papers(), before)
+
+    def test_bad_files_stay_and_good_ones_are_applied(self):
+        self.store.save_queue([paper("2612.00001")])
+        self.decide("a.json", [{"id": "../evil", "boards": []}])
+        self.decide("b.json", [{"id": "2612.00001", "boards": ["Nonsense"]}])
+        (self.dir / "decisions" / "c.json").write_text("{broken")
+        self.decide("d.json", [{"id": "2612.00001", "boards": ["IMF"], "star": False}])
+        _, bad = merge(self.store, no_lookup)
+        self.assertEqual(len(bad), 3)
+        self.assertEqual(sorted(p.name for p in (self.dir / "decisions").iterdir()), ["a.json", "b.json", "c.json"])
+        self.assertIn("2612.00001", self.store.papers())
+
+    def test_skipped_paper_can_be_boarded_later(self):
+        self.store.save_skips({"2612.00001": {"id": "2612.00001", "at": "x"}})
+        self.decide("a.json", [{"id": "2612.00001", "boards": ["IMF"], "star": False}])
+        merge(self.store, lambda ids: [(i, "Title", "A", "abs", "astro-ph.GA", "astro-ph.GA") for i in ids])
+        self.assertEqual(self.store.papers()["2612.00001"]["title"], "Title")
+        self.assertEqual(self.store.skips(), {})
+
+
+    def test_skip_and_put_back(self):
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        old = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        first, second = paper("2612.00001", queued="q", cites=[1]), paper("2612.00002")
+        self.store.save_queue([first, second])
+        skip = lambda i: [{"id": i, "boards": [], "star": False}]
+        self.decide("a.json", skip("2612.00001"), submitted=now)
+        self.decide("b.json", skip("2612.00002"), submitted=old)
+        merge(self.store, no_lookup)
+        kept = self.store.read_json("skipped.json", None)["papers"]
+        self.assertEqual([p["id"] for p in kept], ["2612.00001"])       # the old one has expired
+        for name in ("c.json", "d.json"):                               # the second time is harmless
+            self.decide(name, [{"id": "2612.00001", "requeue": True}], submitted=now)
+            merge(self.store, no_lookup)
+        self.assertEqual(self.store.queue(), [first])
+        self.assertEqual(set(self.store.skips()), {"2612.00002"})
+        self.assertEqual(self.store.read_json("skipped.json", None)["papers"], [])
+        # Skip and put back before the job has run once
+        self.decide("e.json", skip("2612.00001"), submitted=now)
+        self.decide("f.json", [{"id": "2612.00001", "requeue": True}], submitted=now)
+        merge(self.store, no_lookup)
+        self.assertEqual(self.store.queue(), [first])
+
+
+class Citations(Base):
+    def test_direct_and_resolved_matches_mark_the_queue(self):
+        self.store.save_queue([paper("2612.00001"), paper("2612.00002"), paper("2612.00003")])
+
+        def ask(q, fl, **kw):
+            if q == citations.LIBRARY:
+                return [{"bibcode": "MINE", "title": ["Mine"], "author": ["Ji, A.", "X, Y", "Z, W"], "year": "2016"}]
+            if q.startswith("references("):
+                return [{"bibcode": "MINE"}] if "ALIAS" in q else []
+            return [{"bibcode": "C1", "identifier": ["arXiv:2612.00001"], "reference": ["MINE", "O"]},
+                    {"bibcode": "ALIAS", "identifier": ["arXiv:2612.00002"]},
+                    {"bibcode": "C3", "identifier": ["arXiv:2612.00003"], "reference": ["O"]},
+                    {"bibcode": "C4", "identifier": []}]
+        self.assertEqual(citations.update(self.store, 60, ask), (2, 2, 1))
+        marks = {p["id"]: [c["label"] for c in p.get("cites", [])] for p in self.store.queue()}
+        self.assertEqual(marks, {"2612.00001": ["Ji et al. 2016"], "2612.00002": ["Ji et al. 2016"], "2612.00003": []})
+        self.assertEqual(citations.update(self.store, 60, ask)[0], 0)
+
+
+class Site(Base):
+    def test_nothing_private_is_published(self):
+        stamp = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        base = {"boards": ["IMF"], "star": False, "SECRET": "SECRET"}
+        self.store.save_papers({"2612.00001": paper("2612.00001", added=stamp(2), **base),
+                                "2501.00001": paper("2501.00001", added=stamp(300), **base)})
+        self.store.save_skips({"2612.77777": {"id": "2612.77777", "at": "x"}})
+        self.store.save_queue([paper("2612.88888", relevance=0.5)])
+        self.store.write_json("skipped.json", {"papers": [paper("2612.66666", skipped="x")]})
+        self.store.write_json("citations.json", {"2612.99999": {"id": "2612.99999"}})
+        out = self.dir.parent / "site"
+        self.assertEqual(build_site.build(self.store, out), 2)
+        text = "".join(p.read_text(encoding="utf-8") for p in (out / "data").rglob("*.json"))
+        for private in ("SECRET", "2612.77777", "2612.88888", "2612.66666", "2612.99999", "relevance"):
+            self.assertNotIn(private, text)
+        self.assertEqual([p["id"] for p in json.loads((out / "data/recent.json").read_text())], ["2612.00001"])
+        self.assertEqual(len(json.loads((out / "data/all.json").read_text())), 2)
+
+    def test_refuses_to_overwrite_a_foreign_folder(self):
+        out = self.dir.parent / "other"
+        out.mkdir()
+        (out / "keep.txt").write_text("x")
+        with self.assertRaises(SystemExit):
+            build_site.build(self.store, out)
+        self.assertTrue((out / "keep.txt").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
