@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 
 import build_site  # noqa: E402
 import citations  # noqa: E402
+import friends  # noqa: E402
 import ingest  # noqa: E402
 import predict  # noqa: E402
 from latex import to_text  # noqa: E402
@@ -36,6 +37,12 @@ class Base(unittest.TestCase):
         self.dir = Path(tmp.name) / "data"
         self.dir.mkdir()
         self.store = Store(self.dir)
+        self.configure()
+
+    def configure(self, **kw):
+        self.store.write_json("settings.json", {
+            "name": "A <b>", "code_repo": "a/b", "public_repo": "a/b", "data_repo": "a/c",
+            "ads_library": "LIB", "boards": ["Galaxies", "IMF"], **kw})
 
     def decide(self, name, decisions, submitted="2026-12-20T00:00:00Z"):
         (self.dir / "decisions").mkdir(exist_ok=True)
@@ -171,7 +178,7 @@ class Merge(Base):
         merge(self.store, no_lookup)
         self.assertEqual(set(self.store.papers()), {"2612.00001"})
         got = self.store.papers()["2612.00001"]
-        self.assertEqual((got["boards"], got["star"], got["added"]), (["Galaxies"], True, "x"))
+        self.assertEqual((got["boards"], got["star"], got["added"], got["starred"]), (["Galaxies"], True, "x", "2026-12-20T00:00:00Z"))
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.decide("b.json", [{"id": "2612.00001", "edit": True, "boards": [], "star": False}], submitted=now)
         merge(self.store, no_lookup)
@@ -211,7 +218,7 @@ class Citations(Base):
         self.store.save_queue([paper("2612.00001"), paper("2612.00002"), paper("2612.00003")])
 
         def ask(q, fl, **kw):
-            if q == citations.LIBRARY:
+            if q == "docs(library/LIB)":
                 return [{"bibcode": "MINE", "title": ["Mine"], "author": ["Ji, A.", "X, Y", "Z, W"], "year": "2016"}]
             if q.startswith("references("):
                 return [{"bibcode": "MINE"}] if "ALIAS" in q else []
@@ -223,6 +230,69 @@ class Citations(Base):
         marks = {p["id"]: [c["label"] for c in p.get("cites", [])] for p in self.store.queue()}
         self.assertEqual(marks, {"2612.00001": ["Ji et al. 2016"], "2612.00002": ["Ji et al. 2016"], "2612.00003": []})
         self.assertEqual(citations.update(self.store, 60, ask)[0], 0)
+
+
+class Friends(Base):
+    ago = staticmethod(lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def sites(self, **files):
+        def get(url):
+            doc = files[url.split("//")[1].split(".")[0]]
+            if isinstance(doc, Exception):
+                raise doc
+            return doc
+        return get
+
+    def setUp(self):
+        super().setUp()
+        self.configure(friends=[{"name": "Al", "site": "https://al.x/"}, {"name": "Bo", "site": "https://bo.x"}])
+
+    def test_collect_unstar_and_outage(self):
+        self.store.save_queue([paper("2612.00001")])
+        star = lambda i, d: {"id": i, "starred": self.ago(d)}
+        rows = lambda ids: [(i, r"Fern\'andez", "A", "abs", "astro-ph.GA", "astro-ph.GA") for i in ids if i != "2612.00404"]
+        n, bad = friends.update(self.store, self.sites(al=[star("2612.00001", 1), star("2612.00002", 2), star("2612.00404", 1)],
+                                                       bo=[star("2612.00001", 3)]), rows)
+        self.assertEqual((n, len(bad)), (2, 1))
+        known = self.store.read_json("friends.json", None)
+        self.assertEqual(set(known["2612.00001"]["by"]), {"Al", "Bo"})
+        self.assertEqual(known["2612.00002"]["title"], "Fernández")
+        self.assertEqual([p["id"] for p in self.store.queue()], ["2612.00001"])         # queue untouched
+        n, bad = friends.update(self.store, self.sites(al=[], bo=OSError("down")), no_lookup)
+        self.assertEqual(self.store.read_json("friends.json", None)["2612.00001"]["by"].keys(), {"Bo"})
+        self.assertEqual((n, len(bad)), (1, 1))
+        self.configure(friends=[])
+        self.assertEqual(friends.update(self.store, self.sites(), no_lookup)[0], 0)
+
+    def test_old_star_is_kept_and_bad_files_are_refused(self):
+        self.store.write_json("friends.json", {"2601.00001": {**{k: "x" for k in friends.FIELDS}, "id": "2601.00001",
+                                                              "by": {"Al": self.ago(60)}}})
+        for junk in ({}, [{"id": "<script>", "starred": self.ago(1)}], [{"id": "2612.00001", "starred": "soon"}],
+                     [{"id": "2612.00001", "starred": self.ago(1)}] * 201):
+            n, bad = friends.update(self.store, self.sites(al=[], bo=junk), no_lookup)
+            self.assertEqual((n, len(bad)), (1, 1))
+
+    def test_shown_in_journal_club_with_names(self):
+        old = {**paper("2501.00001"), "boards": ["IMF"], "star": False, "added": self.ago(300)}
+        self.store.save_papers({"2501.00001": old})
+        entry = lambda i, who: {**{k: "x" for k in friends.FIELDS}, "id": i, "by": who}
+        self.store.write_json("friends.json", {
+            "2501.00001": entry("2501.00001", {"Al": self.ago(1)}), "2612.00002": entry("2612.00002", {"Bo": self.ago(2)}),
+            "2612.00003": entry("2612.00003", {"Bo": self.ago(2)}), "2610.00004": entry("2610.00004", {"Bo": self.ago(60)})})
+        self.configure(hidden=["2612.00003"])
+        out = self.dir.parent / "site"
+        read = lambda name: json.loads((out / "data" / name).read_text())
+        build_site.build(self.store, out)
+        self.assertEqual([(p["id"], p["by"]) for p in read("recent.json")], [("2501.00001", ["Al"]), ("2612.00002", ["Bo"])])
+        self.assertEqual({p["id"] for p in read("friends.json")}, {"2612.00002", "2610.00004"})
+        self.assertEqual((len(read("all.json")), read("stars.json")), (1, []))
+        # I star the old paper from the Saved view: it joins this month and is shared with others
+        self.decide("a.json", [{"id": "2501.00001", "edit": True, "boards": ["IMF"], "star": True}], submitted=self.ago(0))
+        merge(self.store, no_lookup)
+        build_site.build(self.store, out)
+        self.assertEqual([s["id"] for s in read("stars.json")], ["2501.00001"])
+        self.assertIn("A &lt;b&gt;", (out / "index.html").read_text())
+        self.assertNotIn("{{", (out / "index.html").read_text())
 
 
 class Site(Base):

@@ -10,7 +10,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ID = re.compile(r"\d{4}\.\d{4,5}|[a-z\-]+(\.[A-Z]{2})?/\d{7}")
-BOARDS = json.loads((ROOT / "web" / "boards.json").read_text(encoding="utf-8"))
+REPO = re.compile(r"[\w.-]+/[\w.-]+")
+# Used where settings.json says nothing
+DEFAULTS = {"home": "/", "ads_library": "", "giscus": None, "friends": [], "hidden": []}
+REQUIRED = ("name", "code_repo", "public_repo", "data_repo", "boards")
 
 
 def now():
@@ -35,6 +38,18 @@ class Store:
         self.root = Path(root)
         if not self.root.is_dir():
             raise SystemExit(f"Data directory not found: {self.root}")
+
+    @property
+    def settings(self):
+        """settings.json with defaults filled in. Everything personal is there, not in the code."""
+        s = {**DEFAULTS, **self.read_json("settings.json", {})}
+        missing = [k for k in REQUIRED if not s.get(k)]
+        if missing:
+            raise SystemExit(f"{self.root}/settings.json lacks: {', '.join(missing)}")
+        for key in ("code_repo", "public_repo", "data_repo"):
+            if not REPO.fullmatch(s[key]):
+                raise SystemExit(f"settings.json: {key} should look like owner/name")
+        return s
 
     def read_json(self, name, default):
         p = self.root / name

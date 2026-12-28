@@ -9,6 +9,9 @@ ones I keep appear on a public [journal club page](https://alexji.com/daily_arxi
 
 `PLAN.md` explains the design and `OPTIONS.md` the alternatives.
 
+**Want your own?** See [`setup/`](setup/CLAUDE.md): a script makes the two repos in your GitHub account and
+starts everything. Or open this folder in Claude Code and ask it to help you set up your own copy.
+
 ## Try it on this computer
 
 Needs Python 3.9 or newer and nothing else.
@@ -21,7 +24,9 @@ Open http://127.0.0.1:8000/triage/ and sign in with `test`. Use a copy, because 
 
 Tests: `python -m unittest discover tests`
 
-## Setup
+## How mine was set up
+
+For a new copy use `setup/setup.py`, which does most of this.
 
 ### 1. Fill the private repo
 
@@ -62,7 +67,7 @@ GitHub.
 ### 5. Comments
 
 Discussions are on and the [giscus app](https://github.com/apps/giscus) is installed for this repo; the
-IDs are in `web/config.js`. Each paper's page has a comment box. Threads appear under Discussions >
+IDs are in `settings.json` in the private repo. Each paper's page has a comment box. Threads appear under Discussions >
 Announcements, where you can delete comments or lock a thread.
 
 ### 6. Classifier
@@ -70,12 +75,13 @@ Announcements, where you can delete comments or lock a thread.
 On the Mac, about once a year (needs scikit-learn):
 
 ```
-python scripts/fetch_skipped.py --from 2026-01-01 --to 2026-11-24   # "no" examples; needed once
+python scripts/fetch_skipped.py --data ../daily_arxiv_data --from 2026-01-01 --to 2026-12-31   # "no" examples
 python scripts/train.py --data ../daily_arxiv_data                  # print accuracy on recent papers
 python scripts/train.py --data ../daily_arxiv_data --save           # train on everything and save
 ```
 
-Then commit and push `../daily_arxiv_data`. The next nightly run scores everything in the queue.
+Then commit and push `../daily_arxiv_data`. (`--starter` makes the version shared with new users in
+`setup/`, which leaves out author names.) The next nightly run scores everything in the queue.
 
 ## Everyday use
 
@@ -90,6 +96,9 @@ Then commit and push `../daily_arxiv_data`. The next nightly run scores everythi
 - **Missed days** add up in the queue until you submit.
 - **Back-dating:** private repo > Actions > Update > Run workflow, and fill in both dates. These are
   submission dates, so start a few days before the gap.
-- **Changing boards:** edit `web/boards.json`. Only add names; renaming one also means editing the
-  saved papers.
+- **Settings:** `settings.json` in the private repo has the name, categories, ADS library, comments and
+  friends. Adding a category is safe; renaming one also means editing the saved papers.
+- **Friends' stars:** add `{"name": "Alice", "site": "https://alice.github.io/daily_arxiv/"}` to `friends`
+  there. Their starred papers appear on the journal club page after the next run, never in my queue. To
+  hide a paper, add its number to `hidden`.
 - **Undoing a mistake:** every change is a commit in the private repo.

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from db import connect
 from latex import to_text
-from store import BOARDS, Store, year_of
+from store import Store, year_of
 
 
 def stamp(iso):
@@ -26,13 +26,13 @@ def main():
     ap.add_argument("--skips-from", default="2026", metavar="YEAR")
     args = ap.parse_args()
     store, con = Store(args.data), connect()
-    papers, skips = store.papers(), store.skips()
+    papers, skips, known = store.papers(), store.skips(), store.settings["boards"]
 
     boards, added = {}, {}
     for i, b, at in con.execute("SELECT arxiv_id, board, added_at FROM paper_boards JOIN boards "
                                 "ON board = name WHERE kind = 'topic'"):
-        if b not in BOARDS:
-            raise SystemExit(f"Board {b!r} is not in web/boards.json")
+        if b not in known:
+            raise SystemExit(f"Board {b!r} is not in settings.json")
         boards.setdefault(i, []).append(b)
         added[i] = min(added.get(i, "9999"), stamp(at))
     new = 0

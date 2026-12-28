@@ -54,6 +54,8 @@ papers/2026.jsonl        one line per boarded paper: number, title, authors, abs
                          arXiv categories, boards, date added, journal-club flag
 skips/2026.jsonl         arXiv number and date only
 skipped.json             full entries of the last two weeks of skips, so they can be put back
+settings.json            name, categories, repos, ADS library, comments, friends
+friends.json             papers starred by friends
 queue.json               papers waiting for you, with predicted boards and citations
 decisions/<time>.json    one file per Submit, merged and then removed
 citations.json           arXiv number -> which of your papers it cites
@@ -94,7 +96,7 @@ out of the "no" examples, because you did not really skip them.
 
 **Check:** no missing titles or abstracts; board counts match Feedly.
 
-### 1. Classifier (built; not switched on yet)
+### 1. Classifier (live: sorts and suggests, does not pre-select)
 
 - `train.py`: TF-IDF on title, abstract, authors and arXiv categories, with one logistic regression
   for "will I save this" and one per board. Trained on 7,746 saved and 18,384 skipped papers.
@@ -105,7 +107,7 @@ out of the "no" examples, because you did not really skip them.
   pre-select cutoff is right 67% of the time and finds 24%. So boards are only suggested unless
   `PRESELECT` in `predict.py` is turned on.
 
-### 2. Nightly job and back-dating (built, not yet running on GitHub)
+### 2. Nightly job and back-dating (live)
 
 - `ingest.py`: reads the feed; includes new papers and cross-lists, ignores replacements.
 - `ingest.py --from 2026-12-01 --to 2026-12-10`: same path, using the arXiv API. It can also be
@@ -117,7 +119,7 @@ out of the "no" examples, because you did not really skip them.
 
 **Check:** run twice, no duplicates; back-date a week and compare with your Feedly history.
 
-### 3. Triage page (built, tested on this computer only)
+### 3. Triage page (live)
 
 - List view and card view (swipe or buttons) over the same queue.
 - Each paper shows title, authors, abstract, one category button that opens a checklist,
@@ -157,6 +159,15 @@ with no signal, choices survive.
 ### 6. README (written)
 
 Setup from scratch, renewing the token, back-dating, and yearly retraining.
+
+### 7. Other people's sites and stars (built)
+
+- Everyone has their own public site, private data repo and nightly job. `setup/` creates them.
+- Everything personal is in `settings.json` in the private repo, so the code is the same for everyone.
+- Each site publishes `data/stars.json` (arXiv numbers and dates). `friends.py` reads the sites listed in
+  my settings and adds their papers to the journal club page with "Starred by ...".
+- Only numbers and dates are used; titles come from arXiv. My queue is never touched.
+- No tokens are shared. Removing someone means deleting one line.
 
 ### Later, if wanted
 

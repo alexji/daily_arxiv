@@ -20,13 +20,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fetch_arxiv import fetch
-from store import BOARDS, ID, Store, now
+from store import ID, Store, now
 
 FIELDS = ("id", "title", "authors", "abstract", "categories", "primary")
 KEEP_SKIPPED_DAYS = 14
 
 
-def check(doc):
+def check(doc, boards):
     """Raise ValueError unless doc has the expected shape."""
     if not isinstance(doc, dict) or not isinstance(doc.get("decisions"), list):
         raise ValueError("no decisions list")
@@ -35,21 +35,28 @@ def check(doc):
             raise ValueError(f"bad arXiv number in {d!r}")
         if d.get("requeue") is True:
             continue
-        if not isinstance(d.get("boards"), list) or not all(b in BOARDS for b in d["boards"]):
+        if not isinstance(d.get("boards"), list) or not all(b in boards for b in d["boards"]):
             raise ValueError(f"unknown board in {d!r}")
         if not isinstance(d.get("star", False), bool):
             raise ValueError(f"bad star in {d!r}")
 
 
+def star_date(new, old, when):
+    """The time of the star: kept from before if it already had one, None without a star."""
+    if not new:
+        return None
+    return (old.get("starred") or old["added"]) if old.get("star") else when
+
+
 def merge(store, lookup=fetch):
-    papers, skips = store.papers(), store.skips()
+    papers, skips, boards = store.papers(), store.skips(), store.settings["boards"]
     queue = {p["id"]: p for p in store.queue()}
     recent = {p["id"]: p for p in store.read_json("skipped.json", {"papers": []})["papers"]}
     done, bad, counts = [], [], {"boarded": 0, "skipped": 0, "requeued": 0, "edited": 0}
     for path in sorted((store.root / "decisions").glob("*.json")):
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
-            check(doc)
+            check(doc, boards)
         except ValueError as err:           # includes malformed JSON
             bad.append(f"{path.name}: {err}")
             continue
@@ -70,7 +77,8 @@ def merge(store, lookup=fetch):
                 if not old:                     # removed meanwhile on another device
                     continue
                 if d["boards"] or d.get("star"):
-                    papers[i] = {**old, "boards": sorted(set(d["boards"])), "star": d.get("star", False)}
+                    papers[i] = {**old, "boards": sorted(set(d["boards"])), "star": d.get("star", False),
+                                 "starred": star_date(d.get("star"), old, when)}
                 else:
                     del papers[i]
                     recent[i] = {**{k: old[k] for k in FIELDS}, "type": "restored", "skipped": when}
@@ -89,6 +97,7 @@ def merge(store, lookup=fetch):
                 papers[i] = {**{k: src.get(k) or "" for k in FIELDS},
                              "boards": sorted({*d["boards"], *old.get("boards", [])}),
                              "star": d.get("star", False) or old.get("star", False),
+                             "starred": star_date(d.get("star") or old.get("star"), old, when),
                              "added": old.get("added") or when}
                 skips.pop(i, None)
                 recent.pop(i, None)

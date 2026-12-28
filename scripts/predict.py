@@ -58,7 +58,7 @@ def score(model, paper):
     """Return {label: probability}; the labels are the boards plus "relevance"."""
     sums = list(model["intercepts"])
     for name, features in BLOCKS.items():
-        table = model["blocks"][name]                          # word -> [idf, one weight per label]
+        table = model["blocks"].get(name, {})                          # word -> [idf, one weight per label]
         found = [(table[w], n) for w, n in Counter(features(paper)).items() if w in table]
         values = [(1 + math.log(n)) * row[0] for row, n in found]
         norm = math.sqrt(sum(v * v for v in values)) or 1
@@ -68,8 +68,11 @@ def score(model, paper):
     return {label: 1 / (1 + math.exp(-max(-30, min(30, s)))) for label, s in zip(model["labels"], sums)}
 
 
-def annotate(papers, model_dir):
-    """Add predictions to queue entries in place. Returns True if a model was used."""
+def annotate(papers, model_dir, boards):
+    """Add predictions to queue entries in place. Returns True if a model was used.
+
+    Only the given boards are suggested: the model may come from someone with other boards.
+    """
     path = model_dir / "model.json.gz"
     if not path.exists():
         return False
@@ -82,5 +85,5 @@ def annotate(papers, model_dir):
         p["relevance"] = round(s.pop("relevance"), 4)
         p["suggested"] = sorted(
             ({"board": b, "score": round(v, 3), "select": PRESELECT and v >= model["cutoffs"][b]["select"]}
-             for b, v in s.items() if v >= model["cutoffs"][b]["suggest"]), key=lambda x: -x["score"])
+             for b, v in s.items() if b in boards and v >= model["cutoffs"][b]["suggest"]), key=lambda x: -x["score"])
     return True

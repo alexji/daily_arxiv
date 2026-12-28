@@ -1,5 +1,5 @@
 // Public pages: journal club (last month), everything, and one page per paper (?paper=ID).
-import { GISCUS } from "./config.js";
+import { GISCUS, NAME } from "./config.js";
 import { absUrl, boardPicker, el, math, pdfUrl, shortAuthors } from "./common.js";
 
 const main = document.getElementById("main");
@@ -13,6 +13,8 @@ async function load(path) {
 }
 
 const abstractsFor = (id) => load(`data/abstracts/${id.split("/").pop().slice(0, 4)}.json`);
+
+const picked = (p) => p.star || p.by?.length > 0;
 
 function paperView(p, { full = false } = {}) {
   const link = full ? absUrl(p.id) : `./?paper=${encodeURIComponent(p.id)}`;
@@ -28,9 +30,10 @@ function paperView(p, { full = false } = {}) {
   };
   if (full) fill();
   return el("article", { class: "paper" },
-    math(el("h2", {}, p.star && el("span", { class: "star", title: "Journal club pick" }, "★ "),
+    math(el("h2", {}, picked(p) && el("span", { class: "star", title: "Journal club pick" }, "★ "),
       el("a", { href: link }, p.title))),
     el("p", { class: "small muted" }, full ? p.authors : shortAuthors(p.authors)),
+    p.by?.length > 0 && el("p", { class: "small star" }, `Starred by ${[...(p.star ? [NAME] : []), ...p.by].join(", ")}`),
     el("div", { class: "chips" }, p.boards.map((b) => el("span", { class: "tag" }, b))),
     full ? body : el("details", { ontoggle: fill }, el("summary", {}, "Abstract"), body),
     el("p", { class: "small muted" },
@@ -41,7 +44,7 @@ function paperView(p, { full = false } = {}) {
 
 function listPage(papers, boards, club) {
   document.querySelector(`[data-view="${club ? "club" : "all"}"]`).setAttribute("aria-current", "page");
-  document.title = `${club ? "Journal club" : "All papers"} | Alex Ji`;
+  document.title = `${club ? "Journal club" : "All papers"} | ${NAME}`;
   const selected = new Set(params.getAll("board").filter((b) => boards.includes(b)));
   let search = params.get("q") ?? "";
   let showAll = !club || params.has("all");
@@ -51,7 +54,7 @@ function listPage(papers, boards, club) {
 
   const draw = () => {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = papers.filter((p) => (showAll || p.star)
+    const hits = papers.filter((p) => (showAll || picked(p))
       && (!selected.size || p.boards.some((b) => selected.has(b)))
       && words.every((w) => `${p.title} ${p.authors} ${p.id}`.toLowerCase().includes(w)));
     status.textContent = `${hits.length} paper${hits.length === 1 ? "" : "s"}`;
@@ -81,7 +84,7 @@ function listPage(papers, boards, club) {
   main.replaceChildren(
     el("h1", {}, club ? "Journal club" : "Everything"),
     el("p", { class: "muted" }, club
-      ? "Papers from the last month. Starred papers are my picks for discussion."
+      ? "Papers from the last month. Starred papers are picked for discussion."
       : "All the arXiv papers I have filed, newest first."),
     el("input", {
       type: "search", placeholder: "Search titles and authors", "aria-label": "Search", value: search,
@@ -135,9 +138,13 @@ async function start() {
   try {
     const id = params.get("paper");
     if (id) {
-      const p = (await load("data/all.json")).find((x) => x.id === id);
+      let p;
+      for (const file of ["recent", "all", "friends"]) {
+        p ??= (await load(`data/${file}.json`)).find((x) => x.id === id);
+        if (p) break;
+      }
       if (!p) throw new Error(`arXiv:${id} is not in this list`);
-      document.title = `${p.title} | Alex Ji`;
+      document.title = `${p.title} | ${NAME}`;
       main.replaceChildren(paperView(p, { full: true }), comments(p) ?? "");
       return;
     }

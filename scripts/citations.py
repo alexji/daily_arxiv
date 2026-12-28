@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find recent arXiv papers that cite my ADS library, and mark them in the queue.
+"""Find recent arXiv papers that cite the ADS library in settings.json, and mark them in the queue.
 
     python scripts/citations.py --data ../daily_arxiv_data [--days 60]
 
@@ -18,7 +18,6 @@ from pathlib import Path
 from store import Store, now
 
 API = "https://api.adsabs.harvard.edu/v1/search/query"
-LIBRARY = "docs(library/UfhPDzSdTKyjHdyiiFsgDA)"
 ROWS = 2000
 
 
@@ -64,6 +63,7 @@ def arxiv_id(doc):
 
 
 def update(store, days, ask=query):
+    LIBRARY = f"docs(library/{store.settings['ads_library']})"
     mine = {d["bibcode"]: {"bibcode": d["bibcode"], "label": label(d),
                            "title": clean((d.get("title") or [""])[0])}
             for d in ask(LIBRARY, "bibcode,title,author,year")}
@@ -107,7 +107,11 @@ def main():
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--days", type=int, default=60)
     args = ap.parse_args()
-    new, total, unresolved = update(Store(args.data), args.days)
+    store = Store(args.data)
+    if not store.settings["ads_library"]:
+        print("No ads_library in settings.json; skipping citations")
+        return
+    new, total, unresolved = update(store, args.days)
     print(f"{new} newly found citing papers, {total} in total, {unresolved} ADS could not match")
 
 

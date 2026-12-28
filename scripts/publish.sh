@@ -1,6 +1,6 @@
 #!/bin/bash
 # Replace the gh-pages branch of the public repo with a built site. Used by the GitHub job.
-#   publish.sh CODE_CHECKOUT SITE_DIR
+#   publish.sh PUBLIC_REPO_CHECKOUT SITE_DIR
 # The branch always holds a single commit, so old versions do not pile up.
 set -euo pipefail
 site=$(cd "$2" && pwd)

@@ -1,4 +1,5 @@
-# Lives in the PRIVATE repo (daily_arxiv_data). The master copy is in daily_arxiv/data_repo/.
+# Lives in the PRIVATE data repo. The master copy is in daily_arxiv/data_repo/.
+# Everything personal comes from settings.json, so this file is the same for everybody.
 name: Update
 
 on:
@@ -29,12 +30,30 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # The newest commit, not the one that started this run: with two quick submits,
+          # the first run has already changed the data when the second one starts.
+          ref: ${{ github.event.repository.default_branch }}
           path: data
+      - name: Read settings
+        id: settings
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, re
+          s = json.load(open("data/settings.json"))
+          for key in ("code_repo", "public_repo"):
+              assert re.fullmatch(r"[\w.-]+/[\w.-]+", s[key]), key
+              print(f"{key}={s[key]}")
+          EOF
       - uses: actions/checkout@v7
         with:
-          repository: alexji/daily_arxiv
-          ssh-key: ${{ secrets.PUBLIC_DEPLOY_KEY }}
+          repository: ${{ steps.settings.outputs.code_repo }}
+          persist-credentials: false
           path: code
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ steps.settings.outputs.public_repo }}
+          ssh-key: ${{ secrets.PUBLIC_DEPLOY_KEY }}
+          path: public
 
       # Each step may fail without stopping the others; the last step reports failures.
       - name: Apply submitted choices
@@ -64,13 +83,19 @@ jobs:
           ADS_API_TOKEN: ${{ secrets.ADS_API_TOKEN }}
         run: python3 code/scripts/citations.py --data data
 
+      - name: Collect friends' stars
+        id: friends
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: python3 code/scripts/friends.py --data data
+
       - name: Save data
         run: bash code/scripts/save_data.sh data
 
       - name: Publish website
         run: |
           python3 code/scripts/build_site.py --data data --out "$RUNNER_TEMP/site"
-          bash code/scripts/publish.sh code "$RUNNER_TEMP/site"
+          bash code/scripts/publish.sh public "$RUNNER_TEMP/site"
 
       - name: Report problems
         if: contains(steps.*.outcome, 'failure')

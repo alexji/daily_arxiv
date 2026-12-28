@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Fetch metadata for papers I read in Feedly but never saved: the classifier's "no" examples.
+"""Fetch metadata for skipped papers: the classifier's "no" examples. Run before train.py.
 
-    python scripts/fetch_skipped.py --from 2026-01-01 --to 2026-11-24
+    python scripts/fetch_skipped.py --data ../daily_arxiv_data --from 2026-01-01 --to 2026-11-24
 
-Asks arXiv for all of astro-ph by submission date, a month at a time, and stores only the
-skipped papers. Safe to repeat. Papers I never opened are ignored: they are not a "no".
+Asks arXiv for all of astro-ph by submission date, a month at a time, and stores only papers that
+were skipped on the triage page (or read but not saved in Feedly) in data/papers.db. Safe to repeat.
+Papers never looked at are ignored: they are not a "no".
 """
 import argparse
 import time
 from datetime import date, timedelta
+from pathlib import Path
 
 from db import connect
 from fetch_arxiv import search
+from store import Store
 
 
 def months(start, end):
@@ -24,14 +27,13 @@ def months(start, end):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--from", dest="start", type=date.fromisoformat, required=True, metavar="YYYY-MM-DD")
     ap.add_argument("--to", dest="end", type=date.fromisoformat, required=True, metavar="YYYY-MM-DD")
     args = ap.parse_args()
-    con = connect()
-    # Reading after the end date is left out: those papers were not really looked at
-    wanted = {r[0] for r in con.execute(
-        "SELECT arxiv_id FROM feedly_read WHERE read_at <= ? "
-        "AND arxiv_id NOT IN (SELECT arxiv_id FROM paper_boards)", (f"{args.end}T23:59:59",))}
+    con, store = connect(), Store(args.data)
+    # The data repo's skips include the Feedly ones that were really looked at
+    wanted = set(store.skips()) - set(store.papers())
     total = 0
     for n, (first, last) in enumerate(months(args.start, args.end)):
         if n:

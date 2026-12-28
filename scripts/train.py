@@ -5,7 +5,7 @@
     python scripts/train.py --data ../daily_arxiv_data --save          # train on everything and save
 
 "Yes" examples are the papers in the data repo. "No" examples are papers I skipped: those in
-data/papers.db that are on no board (see fetch_skipped.py).
+data/papers.db that are on no board; run fetch_skipped.py first.
 
 The test trains on papers up to --split and measures on later ones, as in real use.
 """
@@ -25,11 +25,11 @@ from sklearn.model_selection import KFold
 from db import connect
 from latex import to_text
 from predict import BLOCKS
-from store import BOARDS, Store, now
+from store import ROOT, Store, now
 
 SELECT_PRECISION = 0.75     # pre-select a board only where at least this share would be right
 SUGGEST_PRECISION = 0.35    # merely suggest it from here
-MIN_YEAR = "26"             # skipped papers are only complete for 2026; see relevance() below
+MIN_EXAMPLES = 10           # boards with fewer papers are left out
 
 
 def load(data):
@@ -47,9 +47,9 @@ def load(data):
     return [papers[i] for i in sorted(papers)], saved
 
 
-def vectorise(train, max_features):
+def vectorise(train, max_features, blocks):
     vecs = {name: TfidfVectorizer(analyzer=f, sublinear_tf=True, min_df=3, max_features=max_features)
-            .fit(train) for name, f in BLOCKS.items()}
+            .fit(train) for name, f in BLOCKS.items() if name in blocks}
     return vecs, lambda ps: hstack([v.transform(ps) for v in vecs.values()]).tocsr()
 
 
@@ -73,14 +73,20 @@ def cutoff(scores, y, precision):
     return float(scores[order[good[-1]]]) if len(good) else 1.01      # 1.01: never
 
 
-def train(papers, saved, C, max_features):
-    vecs, transform = vectorise(papers, max_features)
+def train(papers, saved, C, max_features, blocks=tuple(BLOCKS)):
+    vecs, transform = vectorise(papers, max_features, blocks)
     X = transform(papers)
-    # Relevance: skipped papers exist only for 2026, so use saved papers from 2026 only. Otherwise
-    # it would learn to tell years apart ("Gaia DR2") rather than interesting from uninteresting.
-    recent = np.array([p["id"][:2] == MIN_YEAR for p in papers])
+    # Relevance: use saved papers only from the time that skipped ones exist for. Otherwise it would
+    # learn to tell years apart ("Gaia DR2") rather than interesting from uninteresting.
+    first = min((p["id"] for p in papers if p["id"] not in saved), default=None)
+    if first is None:
+        raise SystemExit("No skipped papers to learn from; run fetch_skipped.py first")
+    recent = np.array([p["id"] >= first for p in papers])
     labels = {"relevance": np.array([p["id"] in saved for p in papers])}
-    labels.update({b: np.array([b in saved.get(p["id"], ()) for p in papers]) for b in BOARDS})
+    for b in sorted(set().union(*saved.values())):
+        y = np.array([b in saved.get(p["id"], ()) for p in papers])
+        if y.sum() >= MIN_EXAMPLES:
+            labels[b] = y
 
     def one(name, y):
         keep = recent if name == "relevance" else np.ones(len(y), bool)
@@ -96,10 +102,10 @@ def train(papers, saved, C, max_features):
     return vecs, transform, {n: (m, c) for n, m, c in fitted}
 
 
-def report(papers, saved, split, C, max_features):
+def report(papers, saved, split, C, max_features, blocks):
     past = [p for p in papers if p["id"] < split]
     test = [p for p in papers if p["id"] >= split]
-    _, transform, models = train(past, saved, C, max_features)
+    _, transform, models = train(past, saved, C, max_features, blocks)
     Z = transform(test)
     y = np.array([p["id"] in saved for p in test])
     s = models["relevance"][0].predict_proba(Z)[:, 1]
@@ -111,7 +117,7 @@ def report(papers, saved, split, C, max_features):
         print(f"  top {f:4.0%} of the feed holds {y[order[:k]].sum() / y.sum():4.0%} of the saved papers")
     print(f"\n{'board':32s} {'test':>5s} {'AP':>5s}   {'pre-selected':>22s}   {'pre-selected or suggested':>26s}")
     totals = np.zeros(5)
-    for b in BOARDS:
+    for b in [n for n in models if n != "relevance"]:
         m, cut = models[b]
         t = np.array([b in saved.get(p["id"], ()) for p in test])
         v = m.predict_proba(Z)[:, 1]
@@ -148,14 +154,17 @@ def main():
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--split", default="2609", help="test on papers from this arXiv month on (YYMM)")
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--starter", action="store_true",
+                    help="the model shared publicly with new users: ignores author names, saved in setup/")
     ap.add_argument("-C", type=float, default=10)
     ap.add_argument("--max-features", type=int, default=30000, help="per block")
     args = ap.parse_args()
     papers, saved = load(args.data)
+    blocks = [b for b in BLOCKS if b != "authors" or not args.starter]
     if not args.save:
-        return report(papers, saved, args.split, args.C, args.max_features)
-    vecs, _, models = train(papers, saved, args.C, args.max_features)
-    path = args.data / "model" / "model.json.gz"
+        return report(papers, saved, args.split, args.C, args.max_features, blocks)
+    vecs, _, models = train(papers, saved, args.C, args.max_features, blocks)
+    path = ROOT / "setup" / "starter_model.json.gz" if args.starter else args.data / "model" / "model.json.gz"
     export(path, vecs, models)
     print(f"Trained on {len(papers)} papers; saved {path} ({path.stat().st_size / 1e6:.1f} MB)")
 
