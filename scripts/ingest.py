@@ -108,7 +108,7 @@ def add_to_queue(store, found):
             fresh.append({**p, **text, "queued": now()})
     if predict.annotate(fresh, store.root / "model"):
         print("predictions added")
-    if fresh:
+    if fresh or not (store.root / "queue.json").exists():    # the triage page needs the file
         store.save_queue(queue + fresh)
     return len(fresh)
 

@@ -60,6 +60,10 @@ class Ingest(Base):
             self.assertNotIn("Announce Type", p["abstract"])
             self.assertRegex(p["id"], r"^\d{4}\.\d{5}$")
 
+    def test_empty_feed_still_creates_the_queue_file(self):
+        ingest.add_to_queue(self.store, [])
+        self.assertTrue((self.dir / "queue.json").exists())
+
     def test_repeat_adds_nothing_and_known_papers_are_left_out(self):
         self.store.save_skips({"2612.00001": {"id": "2612.00001", "at": "x"}})
         found = [paper("2612.00001"), paper("2612.00002"), paper("2612.00002")]
