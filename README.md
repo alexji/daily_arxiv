@@ -71,6 +71,8 @@ the IDs from [giscus.app](https://giscus.app), and fill in `GISCUS` in `web/conf
   every Submit. GitHub emails you if it fails.
 - **Triage:** scroll (or press Next) past papers you do not want, or press "Mark as read"; they are skipped when you submit. Pick
   categories or a star for the ones you do. Submit whenever you like: papers you have not reached stay.
+- **Several devices:** they share what you have submitted, about a minute later. Unsubmitted choices stay
+  on the device where you made them.
 - **Skipped by mistake?** Use "Recently skipped" within two weeks.
 - **Missed days** add up in the queue until you submit.
 - **Back-dating:** private repo > Actions > Update > Run workflow, and fill in both dates. These are

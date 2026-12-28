@@ -6,6 +6,8 @@
 Each file is {"submitted": time, "decisions": [{"id", "boards": [...], "star": bool}]}.
 No boards and no star means skip. {"id", "requeue": true} puts a skipped paper back in the queue.
 Files are applied in name (time) order, then deleted; applying one twice gives the same result.
+A paper that is already saved never loses anything here, because a second device may have submitted
+from an old list: a skip leaves it alone, and new boards or a star are added to what it has.
 
 Skips are remembered forever by number. skipped.json also keeps the full entries of recent ones,
 so that the triage page can list and restore them.
@@ -70,19 +72,22 @@ def merge(store, lookup=fetch):
                 skips.pop(i, None)
                 counts["requeued"] += 1
             elif d["boards"] or d.get("star"):
-                src = papers.get(i) or queue.get(i) or recent.get(i) or found[i]
+                old = papers.get(i, {})
+                src = old or queue.get(i) or recent.get(i) or found[i]
                 papers[i] = {**{k: src.get(k) or "" for k in FIELDS},
-                             "boards": sorted(set(d["boards"])), "star": d.get("star", False),
-                             "added": papers.get(i, {}).get("added") or when}
+                             "boards": sorted({*d["boards"], *old.get("boards", [])}),
+                             "star": d.get("star", False) or old.get("star", False),
+                             "added": old.get("added") or when}
                 skips.pop(i, None)
                 recent.pop(i, None)
                 queue.pop(i, None)
                 counts["boarded"] += 1
+            elif i in papers:
+                queue.pop(i, None)
             else:
-                entry = queue.pop(i, None) or papers.get(i)
+                entry = queue.pop(i, None)
                 if entry:
                     recent[i] = {**entry, "skipped": when}
-                papers.pop(i, None)
                 skips[i] = {"id": i, "at": when}
                 counts["skipped"] += 1
         done.append(path)

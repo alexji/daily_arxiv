@@ -132,6 +132,18 @@ class Merge(Base):
         self.assertEqual(self.store.skips(), {})
 
 
+    def test_old_list_on_second_device_cannot_undo_a_save(self):
+        self.store.save_queue([paper("2612.00001")])
+        self.decide("a.json", [{"id": "2612.00001", "boards": ["IMF"], "star": True}])
+        self.decide("b.json", [{"id": "2612.00001", "boards": [], "star": False}])
+        merge(self.store, no_lookup)
+        self.assertEqual(self.store.papers()["2612.00001"]["boards"], ["IMF"])
+        self.assertEqual((self.store.skips(), self.store.queue()), ({}, []))
+        self.decide("c.json", [{"id": "2612.00001", "boards": ["Galaxies"], "star": False}])
+        merge(self.store, no_lookup)
+        saved = self.store.papers()["2612.00001"]
+        self.assertEqual((saved["boards"], saved["star"]), (["Galaxies", "IMF"], True))
+
     def test_skip_and_put_back(self):
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         old = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")

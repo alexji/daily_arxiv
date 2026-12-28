@@ -28,6 +28,7 @@ let seen = new Set(saved.get("seen", []));     // ids you have gone past
 let view = saved.get("view", "list");
 let openAbstracts = saved.get("abstracts", false);
 let filter = "all";
+let loadedAt = 0;                              // when the queue was last fetched; 0 if not shown
 let reviewScroll = null;                       // called on scrolling down, in list view
 
 // A restored scroll position would look like you had scrolled past everything above it
@@ -201,7 +202,7 @@ function drawBar() {
   bar.replaceChildren(el("div", { class: "wrap" },
     el("span", { class: "count small" }, `${by.save.length} to save · ${by.skip.length} to skip · `
       + `${by.later.length ? `${by.later.length} later · ` : ""}${by.unseen.length} left`),
-    el("button", { class: "primary", onclick: askSubmit }, "Submit")));
+    el("button", { class: "primary", onclick: submitClicked }, "Submit")));
 }
 
 function draw({ resume = false } = {}) {
@@ -328,6 +329,13 @@ function drawCards(list) {
 }
 
 // ---- Submit -------------------------------------------------------------------------------
+
+async function submitClicked(e) {
+  e.currentTarget.disabled = true;
+  await sync();                          // another device may have submitted meanwhile
+  drawBar();
+  askSubmit();
+}
 
 function askSubmit() {
   const by = count();
@@ -456,25 +464,35 @@ function showSkipped() {
 
 // ---- Start --------------------------------------------------------------------------------
 
+async function fetchQueue() {
+  const papers = (await (await github("queue.json")).json()).papers;
+  const queuedAt = new Map(papers.map((p) => [p.id, Date.parse(p.queued) || 0]));
+  // Shown again if it was put back in the queue since, or after three days if the merge never
+  // happened, so nothing is lost silently
+  const hidden = Object.fromEntries(Object.entries(saved.get("submitted", {}))
+    .filter(([id, at]) => queuedAt.has(id) && queuedAt.get(id) < at && Date.now() - at < 3 * DAY));
+  saved.set("submitted", hidden);
+  loadedAt = Date.now();
+  return papers.filter((p) => !(p.id in hidden));
+}
+
+function useQueue(papers) {
+  const ids = new Set(papers.map((p) => p.id));
+  draft = Object.fromEntries(Object.entries(draft).filter(([id]) => ids.has(id)));
+  saved.set("draft", draft);
+  seen = new Set([...seen].filter((id) => ids.has(id)));
+  saved.set("seen", [...seen]);
+  queue = papers.sort(order);
+  draw({ resume: true });
+}
+
 async function refreshQueue() {
   bar.hidden = true;
   reviewScroll = null;
+  loadedAt = 0;
   main.replaceChildren(el("p", { class: "muted" }, "Loading…"));
   try {
-    const papers = (await (await github("queue.json")).json()).papers;
-    const inQueue = new Set(papers.map((p) => p.id));
-    const queuedAt = new Map(papers.map((p) => [p.id, Date.parse(p.queued) || 0]));
-    // Shown again if it was put back in the queue since, or after three days if the merge never
-    // happened, so nothing is lost silently
-    const hidden = Object.fromEntries(Object.entries(saved.get("submitted", {}))
-      .filter(([id, at]) => inQueue.has(id) && queuedAt.get(id) < at && Date.now() - at < 3 * DAY));
-    saved.set("submitted", hidden);
-    draft = Object.fromEntries(Object.entries(draft).filter(([id]) => inQueue.has(id)));
-    saved.set("draft", draft);
-    seen = new Set([...seen].filter((id) => inQueue.has(id)));
-    saved.set("seen", [...seen]);
-    queue = papers.filter((p) => !(p.id in hidden)).sort(order);
-    draw({ resume: true });
+    useQueue(await fetchQueue());
   } catch (err) {
     if (err.status === 401) return signIn(err.message);
     main.replaceChildren(el("p", { class: "error" }, err.message),
@@ -483,12 +501,33 @@ async function refreshQueue() {
   }
 }
 
+// Quietly pick up changes made elsewhere. The page is redrawn only if the list of papers changed.
+async function sync() {
+  let papers;
+  try {
+    papers = await fetchQueue();
+  } catch {
+    return;                              // offline: carry on with what we have
+  }
+  // Keep papers you picked here even if another device skipped them
+  const ids = new Set(papers.map((p) => p.id));
+  papers.push(...queue.filter((p) => !ids.has(p.id) && draft[p.id] && status(p) === "save"));
+  const before = new Set(queue.map((p) => p.id));
+  if (papers.length !== before.size || papers.some((p) => !before.has(p.id))) useQueue(papers);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && loadedAt && Date.now() - loadedAt > 30000
+    && !document.querySelector("dialog[open]")) sync();
+});
+
 function signOut() {
   localStorage.removeItem("triage-token");
   signIn();
 }
 
 function signIn(message) {
+  loadedAt = 0;
   bar.hidden = true;
   reviewScroll = null;
   const input = el("input", { type: "password", "aria-label": "GitHub token", autocomplete: "off" });
