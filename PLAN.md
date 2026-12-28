@@ -58,6 +58,8 @@ settings.json            name, categories, repos, ADS library, comments, friends
 friends.json             papers starred by friends
 queue.json               papers waiting for you, with predicted boards and citations
 decisions/<time>.json    one file per Submit, merged and then removed
+library.json             your papers, from the ADS library
+citation_ignore.json     your papers whose citations do not count
 citations.json           arXiv number -> which of your papers it cites
 model/                   trained classifier
 state.json               when the feed last had papers
@@ -144,6 +146,10 @@ with no signal, choices survive.
 - Nightly ADS query for new papers citing your library, reusing `ads_fun/ads_citations.py`.
 - Badge on the paper: "cites Ji et al. 2016, ...".
 - ADS lags arXiv, so recent papers are re-checked, and late finds appear in a "New citations" list.
+
+- Monthly check, on the first nightly run of a month: citing papers that are not saved go to the top of the
+  queue, once each. If you skip a paper that was marked as citing you, it does not come back.
+- Citations to papers in `citation_ignore.json` (chosen on the triage page) do not count.
 
 **Check:** compare a month with `ads_citations.py recent`.
 

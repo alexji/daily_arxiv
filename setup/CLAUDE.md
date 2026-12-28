@@ -109,6 +109,10 @@ design. Try changes with `python3 scripts/dev_server.py --data COPY_OF_THEIR_DAT
 **Getting updates** (own copy only): `gh repo sync OWNER/daily_arxiv`. If `data_repo/.github` changed, copy it
 into the private repo too.
 
+**Citations:** with an ADS library, papers citing theirs are marked in the triage list. Once a month, citing
+papers they skipped or never saw are put at the top. Papers that everybody cites (surveys, data releases) can be
+left out on the triage page: New citations > Papers to ignore.
+
 **Comments:** turn on Discussions in the public repo, install https://github.com/apps/giscus for it, enter
 the repo at https://giscus.app, choose Announcements, and copy `repo`, `repoId`, `category` and
 `categoryId` into `giscus`.

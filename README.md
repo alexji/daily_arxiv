@@ -93,6 +93,10 @@ Then commit and push `../daily_arxiv_data`. (`--starter` makes the version share
 - **Several devices:** they share what you have submitted, about a minute later. Unsubmitted choices stay
   on the device where you made them.
 - **Skipped by mistake?** Use "Recently skipped" within two weeks.
+- **Citations:** papers citing mine are marked once ADS has their reference lists, often weeks late. So once a
+  month, the nightly job puts citing papers I skipped or never saw at the top of the queue, each only once.
+  To run it now, tick the citation box under Actions > Update > Run workflow.
+- **Ignoring citations:** New citations > Papers to ignore, for papers that everybody cites.
 - **Missed days** add up in the queue until you submit.
 - **Back-dating:** private repo > Actions > Update > Run workflow, and fill in both dates. These are
   submission dates, so start a few days before the gap.

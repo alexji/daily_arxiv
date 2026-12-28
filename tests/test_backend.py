@@ -30,6 +30,10 @@ def no_lookup(ids):
     raise AssertionError(f"unexpected arXiv request for {ids}")
 
 
+def no_lookup_if_any(ids):
+    return no_lookup(ids) if ids else []
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -230,6 +234,66 @@ class Citations(Base):
         marks = {p["id"]: [c["label"] for c in p.get("cites", [])] for p in self.store.queue()}
         self.assertEqual(marks, {"2612.00001": ["Ji et al. 2016"], "2612.00002": ["Ji et al. 2016"], "2612.00003": []})
         self.assertEqual(citations.update(self.store, 60, ask)[0], 0)
+
+    BIG, OWN = "2026ApJS..285....9S", "2016Natur.531..610J"
+
+    def cited(self, i, *bibcodes, **kw):
+        return {i: {"id": i, "title": "t", "by": "b", "found": "2026-12-01T00:00:00Z",
+                    "cites": [{"bibcode": b, "label": b, "title": b} for b in bibcodes], **kw}}
+
+    def rows(self, ids):
+        self.asked = ids
+        return [(i, "T", "A", "abs", "astro-ph.GA", "astro-ph.GA") for i in ids if i != "2612.00009"]
+
+    def test_monthly_check_queues_each_missed_paper_once(self):
+        self.store.write_json("citations.json", {
+            **self.cited("2612.00001", self.OWN), **self.cited("2612.00002", self.OWN, self.BIG),
+            **self.cited("2612.00003", self.BIG), **self.cited("2612.00004", self.OWN),
+            **self.cited("2612.00005", self.OWN), **self.cited("2612.00006", self.OWN, checked="x"),
+            **self.cited("2612.00009", self.OWN)})
+        self.store.write_json("citation_ignore.json", [self.BIG])
+        self.store.save_skips({"2612.00001": {"id": "2612.00001", "at": "2026-12-02T00:00:00Z"}})
+        self.store.save_papers({"2612.00004": paper("2612.00004", boards=["IMF"], star=False, added="x")})
+        self.store.save_queue([paper("2612.00005")])
+        self.assertEqual(citations.check_missed(self.store, self.rows), 2)
+        self.assertEqual(self.asked, ["2612.00001", "2612.00002", "2612.00009"])
+        queue = {p["id"]: p for p in self.store.queue()}
+        self.assertEqual(set(queue), {"2612.00001", "2612.00002", "2612.00005"})
+        self.assertEqual(queue["2612.00001"]["skipped_before"], "2026-12-02T00:00:00Z")
+        self.assertEqual([c["bibcode"] for c in queue["2612.00002"]["cites"]], [self.OWN])
+        self.assertEqual(self.store.skips(), {})
+        self.decide("a.json", [{"id": i, "boards": [], "star": False} for i in queue])
+        merge(self.store, no_lookup)
+        self.assertEqual(citations.check_missed(self.store, self.rows), 1)     # was waiting without a mark
+        self.assertEqual(self.asked, ["2612.00005", "2612.00009"])
+
+    def test_skipping_a_marked_paper_is_final(self):
+        self.store.write_json("citations.json", self.cited("2612.00001", self.OWN))
+        self.store.save_queue([paper("2612.00001")])
+        citations.mark_queue(self.store)
+        self.decide("a.json", [{"id": "2612.00001", "boards": [], "star": False}])
+        merge(self.store, no_lookup)
+        self.assertEqual(citations.check_missed(self.store, no_lookup_if_any), 0)
+
+    def test_ignore_and_unignore(self):
+        self.store.write_json("citations.json", self.cited("2612.00001", self.BIG))
+        self.store.save_queue([paper("2612.00001")])
+        citations.mark_queue(self.store)
+        for n, (key, marked) in enumerate((("ignore", False), ("unignore", True))):
+            (self.dir / "decisions").mkdir(exist_ok=True)
+            (self.dir / "decisions" / f"{n}.json").write_text(json.dumps({"decisions": [], key: [self.BIG]}))
+            self.assertEqual(merge(self.store, no_lookup)[1], [])
+            self.assertEqual("cites" in self.store.queue()[0], marked)
+        (self.dir / "decisions" / "z.json").write_text(json.dumps({"decisions": [], "ignore": ["../x"]}))
+        self.assertEqual(len(merge(self.store, no_lookup)[1]), 1)
+
+    def test_new_copy_does_not_count_old_papers_as_missed(self):
+        def ask(q, fl, **kw):
+            if q.startswith("docs("):
+                return [{"bibcode": self.OWN}]
+            return [{"bibcode": "C1", "identifier": ["arXiv:2612.00001"], "reference": [self.OWN]}]
+        citations.update(self.store, 60, ask)
+        self.assertEqual(citations.check_missed(self.store, no_lookup_if_any), 0)
 
 
 class Friends(Base):

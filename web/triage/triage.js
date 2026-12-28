@@ -66,14 +66,14 @@ function base64(text) {
   return btoa(bytes);
 }
 
-function send(decisions) {
+function send(decisions, extra = {}, message = `Triage: ${decisions.length} papers`) {
   const submitted = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const name = `${submitted.replaceAll(":", "")}-${crypto.randomUUID().slice(0, 8)}.json`;
   return github(`decisions/${name}`, {
     method: "PUT",
     body: JSON.stringify({
-      message: `Triage: ${decisions.length} papers`,
-      content: base64(JSON.stringify({ submitted, decisions }, null, 1)),
+      message,
+      content: base64(JSON.stringify({ submitted, decisions, ...extra }, null, 1)),
     }),
   });
 }
@@ -107,7 +107,7 @@ function setSeen(papers, on) {
 // Papers already reviewed stay on top, so the "reviewed up to here" line has one clear place
 function order(a, b) {
   const rank = (p) => [
-    seen.has(p.id) ? 0 : 1, -(p.relevance ?? 0), preselected(p).length ? 0 : 1, p.cites?.length ? 0 : 1,
+    seen.has(p.id) ? 0 : 1, p.type === "citation" ? 0 : 1, -(p.relevance ?? 0), preselected(p).length ? 0 : 1, p.cites?.length ? 0 : 1,
     (CATEGORY_ORDER.indexOf(p.primary) + 99) % 99, p.type === "cross" ? 1 : 0,
   ];
   const x = rank(a), y = rank(b);
@@ -177,6 +177,8 @@ function paperView(p, { card = false, onLater, onRead, onStartHere } = {}) {
     el("p", { class: "small muted" }, shortAuthors(p.authors, card ? 12 : 6)),
     el("p", { class: "small muted" }, `${p.primary}${p.type === "cross" ? " (cross-list)" : ""} · ${p.id} · `,
       el("a", { href: pdfUrl(p.id), target: "_blank", rel: "noopener" }, "PDF"), startHere),
+    p.type === "citation" ? el("p", { class: "small muted" }, "Monthly citation check: ",
+      p.skipped_before ? `you skipped this on ${p.skipped_before.slice(0, 10)}` : "not in your list before") : "",
     ...(p.cites?.length ? [el("p", { class: "cites" }, "Cites your papers: ",
       p.cites.map((c, i) => [i ? ", " : "", el("a", {
         href: `https://ui.adsabs.harvard.edu/abs/${encodeURIComponent(c.bibcode)}`,
@@ -536,11 +538,66 @@ const outside = (id, text) => el("a", { href: absUrl(id), target: "_blank", rel:
 
 function showCitations() {
   return showList("New citations to your papers", async () => {
-    const all = Object.values(await (await github("citations.json")).json());
+    const [found, ignored] = await Promise.all([readJson("citations.json", {}), readJson("citation_ignore.json", [])]);
+    const all = Object.values(found)
+      .map((c) => ({ ...c, cites: c.cites.filter((x) => !ignored.includes(x.bibcode)) }))
+      .filter((c) => c.cites.length);
+    const choose = el("button", { onclick: showIgnored }, `Papers to ignore (${ignored.length})`);
     all.sort((a, b) => (a.found === b.found ? (a.id < b.id ? 1 : -1) : a.found < b.found ? 1 : -1));
-    if (!all.length) return [el("p", {}, "None yet.")];
-    return all.slice(0, 40).map((c) => el("div", { class: "paper" }, outside(c.id, `${c.by}: ${c.title}`),
-      el("p", { class: "small muted" }, `cites ${c.cites.map((x) => x.label).join(", ")} · found ${c.found.slice(0, 10)}`)));
+    if (!all.length) return [choose, el("p", {}, "None yet.")];
+    return [choose, ...all.slice(0, 40).map((c) => el("div", { class: "paper" }, outside(c.id, `${c.by}: ${c.title}`),
+      el("p", { class: "small muted" }, `cites ${c.cites.map((x) => x.label).join(", ")} · found ${c.found.slice(0, 10)}`)))];
+  });
+}
+
+// A file that a job has not made yet counts as empty
+async function readJson(path, empty) {
+  try {
+    return await (await github(path)).json();
+  } catch (err) {
+    if (err.status === 404) return empty;
+    throw err;
+  }
+}
+
+// Your papers that everybody cites: ticked ones give no "Cites your papers" note
+function showIgnored() {
+  return showList("Ignore citations to", async () => {
+    const [library, found, before] = await Promise.all([
+      readJson("library.json", []), readJson("citations.json", {}), readJson("citation_ignore.json", [])]);
+    const times = {};
+    Object.values(found).forEach((c) => c.cites.forEach((x) => { times[x.bibcode] = (times[x.bibcode] ?? 0) + 1; }));
+    library.sort((a, b) => (times[b.bibcode] ?? 0) - (times[a.bibcode] ?? 0) || (a.bibcode < b.bibcode ? 1 : -1));
+    const now = new Set(before);
+    const error = el("p", { class: "error", role: "alert" });
+    const save = el("button", {
+      class: "primary",
+      onclick: async () => {
+        const ignore = [...now].filter((b) => !before.includes(b));
+        const unignore = before.filter((b) => !now.has(b));
+        if (!ignore.length && !unignore.length) return dialog.close();
+        save.disabled = true;
+        try {
+          await send([], { ignore, unignore }, "Change ignored citations");
+        } catch (err) {
+          error.textContent = err.message;
+          save.disabled = false;
+          return;
+        }
+        queue.forEach((p) => { if (p.cites) p.cites = p.cites.filter((c) => !now.has(c.bibcode)); });
+        dialog.close();
+        draw({ resume: true });
+      },
+    }, "Save");
+    const rows = library.map((p) => el("label", { class: "ignore" },
+      el("input", {
+        type: "checkbox", checked: now.has(p.bibcode),
+        onchange: (e) => { if (e.target.checked) now.add(p.bibcode); else now.delete(p.bibcode); },
+      }),
+      el("span", {}, `${p.label}: ${p.title}`,
+        el("span", { class: "small muted" }, ` · ${times[p.bibcode] ?? 0} recent`))));
+    return [el("p", { class: "small muted" }, "A paper that cites only ticked ones is not marked or checked. "
+      + "Most cited first. Changes take about a minute."), el("div", { class: "row" }, save), error, ...rows];
   });
 }
 

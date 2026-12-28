@@ -10,26 +10,34 @@ star it is removed. Files are applied in name (time) order, then deleted; applyi
 Apart from edits, a paper that is already saved never loses anything, because a second device may have submitted
 from an old list: a skip leaves it alone, and new boards or a star are added to what it has.
 
+A file may also have "ignore" and "unignore": bibcodes of your papers whose citations do not count.
+
 Skips are remembered forever by number. skipped.json also keeps the full entries of recent ones,
 so that the triage page can list and restore them.
 """
 import argparse
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import citations
 from fetch_arxiv import fetch
 from store import ID, Store, now
 
 FIELDS = ("id", "title", "authors", "abstract", "categories", "primary")
 KEEP_SKIPPED_DAYS = 14
+BIBCODE = re.compile(r"\d{4}[\w.&]{15}")
 
 
 def check(doc, boards):
     """Raise ValueError unless doc has the expected shape."""
     if not isinstance(doc, dict) or not isinstance(doc.get("decisions"), list):
         raise ValueError("no decisions list")
+    for key in ("ignore", "unignore"):
+        if not isinstance(doc.get(key, []), list) or not all(BIBCODE.fullmatch(str(b)) for b in doc.get(key, [])):
+            raise ValueError(f"bad bibcode in {key}")
     for d in doc["decisions"]:
         if not isinstance(d, dict) or not ID.fullmatch(str(d.get("id"))):
             raise ValueError(f"bad arXiv number in {d!r}")
@@ -52,6 +60,7 @@ def merge(store, lookup=fetch):
     papers, skips, boards = store.papers(), store.skips(), store.settings["boards"]
     queue = {p["id"]: p for p in store.queue()}
     recent = {p["id"]: p for p in store.read_json("skipped.json", {"papers": []})["papers"]}
+    ignored, rejected = set(store.read_json("citation_ignore.json", [])), set()
     done, bad, counts = [], [], {"boarded": 0, "skipped": 0, "requeued": 0, "edited": 0}
     for path in sorted((store.root / "decisions").glob("*.json")):
         try:
@@ -70,6 +79,7 @@ def merge(store, lookup=fetch):
         if set(lost) - set(found):
             bad.append(f"{path.name}: no metadata for {sorted(set(lost) - set(found))}")
             continue
+        ignored = (ignored | set(doc.get("ignore", []))) - set(doc.get("unignore", []))
         for d in doc["decisions"]:
             i = d["id"]
             if d.get("edit"):
@@ -81,6 +91,7 @@ def merge(store, lookup=fetch):
                                  "starred": star_date(d.get("star"), old, when)}
                 else:
                     del papers[i]
+                    rejected.add(i)
                     recent[i] = {**{k: old[k] for k in FIELDS}, "type": "restored", "skipped": when}
                     skips[i] = {"id": i, "at": when}
                 counts["edited"] += 1
@@ -109,6 +120,8 @@ def merge(store, lookup=fetch):
                 entry = queue.pop(i, None)
                 if entry:
                     recent[i] = {**entry, "skipped": when}
+                    if entry.get("cites"):
+                        rejected.add(i)
                 skips[i] = {"id": i, "at": when}
                 counts["skipped"] += 1
         done.append(path)
@@ -120,6 +133,14 @@ def merge(store, lookup=fetch):
         store.write_json("skipped.json", {"papers": sorted(
             (p for p in recent.values() if p["skipped"] >= since),
             key=lambda p: (p["skipped"], p["id"]), reverse=True)})
+        known = store.read_json("citations.json", {})
+        if rejected & set(known):           # you knew it cites you, so the monthly check leaves it alone
+            for i in rejected & set(known):
+                known[i]["checked"] = now()
+            store.write_json("citations.json", known)
+        if sorted(ignored) != store.read_json("citation_ignore.json", []):
+            store.write_json("citation_ignore.json", sorted(ignored))
+            citations.mark_queue(store)
         for path in done:                   # last, so a crash above loses nothing
             path.unlink()
     return counts, bad

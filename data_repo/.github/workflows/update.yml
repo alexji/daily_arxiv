@@ -16,6 +16,10 @@ on:
       to:
         description: "Back-date to (YYYY-MM-DD)"
         required: false
+      citation_check:
+        description: "Look for missed papers that cite you now (otherwise once a month)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -81,7 +85,7 @@ jobs:
         continue-on-error: true
         env:
           ADS_API_TOKEN: ${{ secrets.ADS_API_TOKEN }}
-        run: python3 code/scripts/citations.py --data data
+        run: python3 code/scripts/citations.py --data data ${{ inputs.citation_check && '--check' || '' }}
 
       - name: Collect friends' stars
         id: friends
