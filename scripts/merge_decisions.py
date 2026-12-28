@@ -66,7 +66,7 @@ def merge(store, lookup=fetch):
                 if i in papers or i in queue:
                     continue
                 src = recent.pop(i, None) or {**found[i], "type": "restored"}
-                queue[i] = {k: v for k, v in src.items() if k != "skipped"}
+                queue[i] = {**{k: v for k, v in src.items() if k != "skipped"}, "queued": now()}
                 skips.pop(i, None)
                 counts["requeued"] += 1
             elif d["boards"] or d.get("star"):

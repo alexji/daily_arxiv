@@ -463,9 +463,11 @@ async function refreshQueue() {
   try {
     const papers = (await (await github("queue.json")).json()).papers;
     const inQueue = new Set(papers.map((p) => p.id));
-    // Reappears after three days if the merge never happened, so nothing is lost silently
+    const queuedAt = new Map(papers.map((p) => [p.id, Date.parse(p.queued) || 0]));
+    // Shown again if it was put back in the queue since, or after three days if the merge never
+    // happened, so nothing is lost silently
     const hidden = Object.fromEntries(Object.entries(saved.get("submitted", {}))
-      .filter(([id, at]) => inQueue.has(id) && Date.now() - at < 3 * DAY));
+      .filter(([id, at]) => inQueue.has(id) && queuedAt.get(id) < at && Date.now() - at < 3 * DAY));
     saved.set("submitted", hidden);
     draft = Object.fromEntries(Object.entries(draft).filter(([id]) => inQueue.has(id)));
     saved.set("draft", draft);

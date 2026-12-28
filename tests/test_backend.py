@@ -142,14 +142,16 @@ class Merge(Base):
         for name in ("c.json", "d.json"):                               # the second time is harmless
             self.decide(name, [{"id": "2612.00001", "requeue": True}], submitted=now)
             merge(self.store, no_lookup)
-        self.assertEqual(self.store.queue(), [first])
+        self.assertEqual([{**p, "queued": "q"} for p in self.store.queue()], [first])
+        self.assertNotEqual(self.store.queue()[0]["queued"], "q")
         self.assertEqual(set(self.store.skips()), {"2612.00002"})
         self.assertEqual(self.store.read_json("skipped.json", None)["papers"], [])
         # Skip and put back before the job has run once
         self.decide("e.json", skip("2612.00001"), submitted=now)
         self.decide("f.json", [{"id": "2612.00001", "requeue": True}], submitted=now)
         merge(self.store, no_lookup)
-        self.assertEqual(self.store.queue(), [first])
+        self.assertEqual([{**p, "queued": "q"} for p in self.store.queue()], [first])
+        self.assertNotEqual(self.store.queue()[0]["queued"], "q")
 
 
 class Citations(Base):
