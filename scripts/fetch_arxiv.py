@@ -19,6 +19,9 @@ from datetime import datetime, timezone
 from db import connect
 
 API = "https://export.arxiv.org/api/query"
+TOTAL = "{http://a9.com/-/spec/opensearch/1.1/}totalResults"
+ASTRO_PH = " OR ".join(f"cat:astro-ph.{c}" for c in ("GA", "SR", "HE", "CO", "IM", "EP"))
+PAGE = 2000         # arXiv's maximum per request for searches
 NS = {"a": "http://www.w3.org/2005/Atom", "x": "http://arxiv.org/schemas/atom"}
 
 
@@ -88,6 +91,33 @@ def fetch(ids):
         return first + fetch(ids[half:])
 
 
+def search(start, end, get=request, delay=4):
+    """Yield papers-table rows for all astro-ph papers submitted from start to end, inclusive.
+
+    Much faster than asking by id: arXiv allows 2000 results per request here, while a list of
+    ids has to fit in the web address (200 works, 500 is refused).
+    """
+    query = f"({ASTRO_PH}) AND submittedDate:[{start:%Y%m%d}0000 TO {end:%Y%m%d}2359]"
+    offset, total, empty = 0, None, 0
+    while total is None or offset < total:
+        xml = get({"search_query": query, "start": offset, "max_results": PAGE,
+                   "sortBy": "submittedDate", "sortOrder": "ascending"})
+        total = int(ET.fromstring(xml).findtext(TOTAL))
+        rows = parse(xml)
+        if not rows and offset < total:      # the API sometimes returns an empty page; ask again
+            empty += 1
+            if empty > 4:
+                raise RuntimeError(f"arXiv keeps returning empty pages at {offset} of {total}")
+            time.sleep(delay * 3)
+            continue
+        empty = 0
+        yield from rows
+        offset += len(rows)
+        print(f"  {start} to {end}: {offset}/{total}", flush=True)
+        if offset < total:
+            time.sleep(delay)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -104,7 +134,8 @@ def main():
         WHERE kind IN {kinds}
           AND arxiv_id NOT IN (SELECT arxiv_id FROM papers)
           AND arxiv_id NOT IN (SELECT arxiv_id FROM fetch_missing)
-        ORDER BY arxiv_id DESC""")][:args.limit]
+        ORDER BY arxiv_id DESC""")]
+    todo = todo[:args.limit]
     print(f"{len(todo)} papers to fetch", flush=True)
     for start in range(0, len(todo), args.batch):
         if start:

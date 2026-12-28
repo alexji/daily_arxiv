@@ -95,7 +95,7 @@ class Merge(Base):
         self.decide("a.json", [{"id": "2612.00001", "boards": ["IMF", "Galaxies"], "star": True},
                                {"id": "2612.00002", "boards": [], "star": False},
                                {"id": "2612.00003", "boards": [], "star": True}])
-        self.assertEqual(merge(self.store, no_lookup), ({"boarded": 2, "skipped": 1, "requeued": 0}, []))
+        self.assertEqual(merge(self.store, no_lookup), ({"boarded": 2, "skipped": 1, "requeued": 0, "edited": 0}, []))
         papers = self.store.papers()
         self.assertEqual(papers["2612.00001"]["boards"], ["Galaxies", "IMF"])
         self.assertTrue(papers["2612.00003"]["star"])
@@ -143,6 +143,22 @@ class Merge(Base):
         merge(self.store, no_lookup)
         saved = self.store.papers()["2612.00001"]
         self.assertEqual((saved["boards"], saved["star"]), (["Galaxies", "IMF"], True))
+
+    def test_edit_replaces_and_removes(self):
+        self.store.save_papers({"2612.00001": {**paper("2612.00001"), "boards": ["IMF"], "star": False, "added": "x"}})
+        self.decide("a.json", [{"id": "2612.00001", "edit": True, "boards": ["Galaxies"], "star": True},
+                               {"id": "2612.00009", "edit": True, "boards": ["IMF"], "star": False}])
+        merge(self.store, no_lookup)
+        self.assertEqual(set(self.store.papers()), {"2612.00001"})
+        got = self.store.papers()["2612.00001"]
+        self.assertEqual((got["boards"], got["star"], got["added"]), (["Galaxies"], True, "x"))
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.decide("b.json", [{"id": "2612.00001", "edit": True, "boards": [], "star": False}], submitted=now)
+        merge(self.store, no_lookup)
+        self.assertEqual((self.store.papers(), set(self.store.skips())), ({}, {"2612.00001"}))
+        self.decide("c.json", [{"id": "2612.00001", "requeue": True}], submitted=now)
+        merge(self.store, no_lookup)
+        self.assertNotIn("boards", self.store.queue()[0])
 
     def test_skip_and_put_back(self):
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

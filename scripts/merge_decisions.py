@@ -5,8 +5,9 @@
 
 Each file is {"submitted": time, "decisions": [{"id", "boards": [...], "star": bool}]}.
 No boards and no star means skip. {"id", "requeue": true} puts a skipped paper back in the queue.
-Files are applied in name (time) order, then deleted; applying one twice gives the same result.
-A paper that is already saved never loses anything here, because a second device may have submitted
+{"id", "edit": true, "boards", "star"} replaces the choices of a saved paper; with no boards and no
+star it is removed. Files are applied in name (time) order, then deleted; applying one twice gives the same result.
+Apart from edits, a paper that is already saved never loses anything, because a second device may have submitted
 from an old list: a skip leaves it alone, and new boards or a star are added to what it has.
 
 Skips are remembered forever by number. skipped.json also keeps the full entries of recent ones,
@@ -44,7 +45,7 @@ def merge(store, lookup=fetch):
     papers, skips = store.papers(), store.skips()
     queue = {p["id"]: p for p in store.queue()}
     recent = {p["id"]: p for p in store.read_json("skipped.json", {"papers": []})["papers"]}
-    done, bad, counts = [], [], {"boarded": 0, "skipped": 0, "requeued": 0}
+    done, bad, counts = [], [], {"boarded": 0, "skipped": 0, "requeued": 0, "edited": 0}
     for path in sorted((store.root / "decisions").glob("*.json")):
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
@@ -54,7 +55,7 @@ def merge(store, lookup=fetch):
             continue
         when = str(doc.get("submitted") or now())
         wanted = [d["id"] for d in doc["decisions"]
-                  if d.get("requeue") or d["boards"] or d.get("star")]
+                  if not d.get("edit") and (d.get("requeue") or d["boards"] or d.get("star"))]
         # Normally still at hand; ask arXiv only for a paper that was skipped long ago
         lost = [i for i in wanted if i not in queue and i not in papers and i not in recent]
         found = {r[0]: dict(zip(("id", "title", "authors", "abstract", "categories", "primary"), r))
@@ -64,7 +65,18 @@ def merge(store, lookup=fetch):
             continue
         for d in doc["decisions"]:
             i = d["id"]
-            if d.get("requeue"):
+            if d.get("edit"):
+                old = papers.get(i)
+                if not old:                     # removed meanwhile on another device
+                    continue
+                if d["boards"] or d.get("star"):
+                    papers[i] = {**old, "boards": sorted(set(d["boards"])), "star": d.get("star", False)}
+                else:
+                    del papers[i]
+                    recent[i] = {**{k: old[k] for k in FIELDS}, "type": "restored", "skipped": when}
+                    skips[i] = {"id": i, "at": when}
+                counts["edited"] += 1
+            elif d.get("requeue"):
                 if i in papers or i in queue:
                     continue
                 src = recent.pop(i, None) or {**found[i], "type": "restored"}
@@ -109,7 +121,7 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, required=True)
     counts, bad = merge(Store(ap.parse_args().data))
-    print(f"{counts['boarded']} boarded, {counts['skipped']} skipped, {counts['requeued']} put back")
+    print(f"{counts['boarded']} boarded, {counts['skipped']} skipped, {counts['requeued']} put back, {counts['edited']} edited")
     if bad:
         sys.exit("Left in decisions/ because of problems:\n  " + "\n  ".join(bad))
 

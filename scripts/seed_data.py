@@ -4,7 +4,8 @@
     python scripts/seed_data.py --data ../daily_arxiv_data [--skips-from 2026]
 
 Safe to repeat: papers already in the data repo are kept as they are. Papers read but not
-boarded become skips from the given year on, so back-dating does not show them again.
+boarded become skips from the given year on, so back-dating does not show them again. That is
+done only the first time, so papers put back in the queue later are not skipped again.
 """
 import argparse
 from pathlib import Path
@@ -43,7 +44,8 @@ def main():
                          "boards": sorted(boards[i]), "star": False, "added": added[i]}
             new += 1
     saved = {i for i, in con.execute("SELECT arxiv_id FROM paper_boards")}
-    for i, at in con.execute("SELECT arxiv_id, read_at FROM feedly_read"):
+    first = not skips
+    for i, at in con.execute("SELECT arxiv_id, read_at FROM feedly_read") if first else ():
         if year_of(i) >= args.skips_from and i not in saved and i not in papers and i not in skips:
             skips[i] = {"id": i, "at": stamp(at)}
     store.save_papers(papers)

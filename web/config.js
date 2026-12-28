@@ -2,9 +2,8 @@
 export const API = "https://api.github.com";
 export const DATA_REPO = "alexji/daily_arxiv_data";
 
-// Comments. Fill in from https://giscus.app once Discussions and the giscus app are enabled
-// on the public repo; until then the comment box is hidden.
-export const GISCUS = null;
-// export const GISCUS = {
-//   repo: "alexji/daily_arxiv", repoId: "...", category: "Announcements", categoryId: "...",
-// };
+// Comments, through https://giscus.app. Set to null to hide the comment box.
+export const GISCUS = {
+  repo: "alexji/daily_arxiv", repoId: "R_kgDOWkchpQ",
+  category: "Announcements", categoryId: "DIC_kwDOWkchpc4DOjWU",   // only giscus and I can start threads
+};

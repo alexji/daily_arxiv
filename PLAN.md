@@ -134,6 +134,7 @@ papers citing you first. It plugs in at `scripts/predict.py`.
 - **Submit works at any point** and covers only what you reviewed. "Finish" also skips the rest.
 - Going past a paper with a pre-selected board saves it there. Ones you have not reached are never
   saved automatically.
+- **Saved** view: search saved papers, change categories or stars, or remove one.
 - **Recently skipped** lists two weeks of skips, each with a "Put back" button.
 - Submitted papers leave the queue. Papers that arrived in the meantime stay.
 
@@ -148,7 +149,7 @@ with no signal, choices survive.
 
 **Check:** compare a month with `ads_citations.py recent`.
 
-### 5. Public pages (built; comments need giscus set up)
+### 5. Public pages (built, with giscus comments)
 
 - **Journal club**: papers you added in the last month. Shows starred papers; a switch shows all.
 - **Everything**: all boarded papers, with search.

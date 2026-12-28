@@ -19,15 +19,12 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 import predict
-from fetch_arxiv import parse, request
+from fetch_arxiv import search
 from latex import to_text
 from store import Store, now
 
 RSS = "https://rss.arxiv.org/rss/astro-ph"
 RSS_NS = {"arxiv": "http://arxiv.org/schemas/atom", "dc": "http://purl.org/dc/elements/1.1/"}
-TOTAL = "{http://a9.com/-/spec/opensearch/1.1/}totalResults"
-SEARCH = " OR ".join(f"cat:astro-ph.{c}" for c in ("GA", "SR", "HE", "CO", "IM", "EP"))
-PAGE = 200
 STALE_DAYS = 6      # longer than a weekend or the Christmas break
 
 
@@ -71,30 +68,9 @@ def get_rss(tries=4):
             time.sleep(30 * attempt)
 
 
-def search_range(start, end, get=request, delay=4):
-    """All astro-ph papers submitted from start to end, inclusive."""
-    query = f"({SEARCH}) AND submittedDate:[{start:%Y%m%d}0000 TO {end:%Y%m%d}2359]"
-    out, offset, total, empty = {}, 0, None, 0
-    while total is None or offset < total:
-        xml = get({"search_query": query, "start": offset, "max_results": PAGE,
-                   "sortBy": "submittedDate", "sortOrder": "ascending"})
-        total = int(ET.fromstring(xml).findtext(TOTAL))
-        rows = parse(xml)
-        if not rows and offset < total:      # the API sometimes returns an empty page; ask again
-            empty += 1
-            if empty > 4:
-                raise RuntimeError(f"arXiv keeps returning empty pages at {offset} of {total}")
-            time.sleep(delay * 3)
-            continue
-        empty = 0
-        for r in rows:
-            out[r[0]] = {"id": r[0], "title": r[1], "authors": r[2], "abstract": r[3],
-                         "categories": r[4], "primary": r[5] or "", "type": "backdated"}
-        offset += len(rows)
-        print(f"  {offset}/{total}", flush=True)
-        if offset < total:
-            time.sleep(delay)
-    return list(out.values())
+def search_range(start, end, **kw):
+    return list({r[0]: {"id": r[0], "title": r[1], "authors": r[2], "abstract": r[3], "categories": r[4],
+                        "primary": r[5] or "", "type": "backdated"} for r in search(start, end, **kw)}.values())
 
 
 def add_to_queue(store, found):

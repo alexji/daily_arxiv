@@ -60,10 +60,11 @@ Settings > Pages > Deploy from a branch > `gh-pages`, folder `/ (root)`.
 When the token expires the page asks for a new one. If you lose the phone, delete the token on
 GitHub.
 
-### 5. Comments (optional)
+### 5. Comments
 
-Enable Discussions on `daily_arxiv`, install the [giscus app](https://github.com/apps/giscus), get
-the IDs from [giscus.app](https://giscus.app), and fill in `GISCUS` in `web/config.js`.
+Discussions are on and the [giscus app](https://github.com/apps/giscus) is installed for this repo; the
+IDs are in `web/config.js`. Each paper's page has a comment box. Threads appear under Discussions >
+Announcements, where you can delete comments or lock a thread.
 
 ## Everyday use
 
@@ -71,6 +72,7 @@ the IDs from [giscus.app](https://giscus.app), and fill in `GISCUS` in `web/conf
   every Submit. GitHub emails you if it fails.
 - **Triage:** scroll (or press Next) past papers you do not want, or press "Mark as read"; they are skipped when you submit. Pick
   categories or a star for the ones you do. Submit whenever you like: papers you have not reached stay.
+- **Changing your mind:** the "Saved" view on the triage page edits categories and stars, or removes a paper.
 - **Several devices:** they share what you have submitted, about a minute later. Unsubmitted choices stay
   on the device where you made them.
 - **Skipped by mistake?** Use "Recently skipped" within two weeks.

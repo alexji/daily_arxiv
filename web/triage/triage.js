@@ -197,6 +197,7 @@ function count() {
 }
 
 function drawBar() {
+  if (view === "saved") return drawEditBar();
   const by = count();
   bar.hidden = !queue.length;
   bar.replaceChildren(el("div", { class: "wrap" },
@@ -213,6 +214,7 @@ function draw({ resume = false } = {}) {
     el("div", { class: "row" },
       el("button", { ...press(view === "list"), onclick: () => setView("list") }, "List"),
       el("button", { ...press(view === "cards"), onclick: () => setView("cards") }, "Cards"),
+      el("button", { ...press(view === "saved"), onclick: () => setView("saved") }, "Saved"),
       view === "list" && el("button", {
         ...press(openAbstracts),
         onclick: () => { openAbstracts = !openAbstracts; saved.set("abstracts", openAbstracts); draw({ resume: true }); },
@@ -221,9 +223,10 @@ function draw({ resume = false } = {}) {
       el("button", { class: "chip", onclick: showSkipped }, "Recently skipped"),
       el("button", { class: "chip", onclick: showCitations }, "New citations"),
       el("button", { class: "chip", onclick: signOut }, "Sign out")),
-    el("div", { class: "row" }, Object.entries(FILTERS).map(([key, [label]]) =>
+    view === "saved" ? "" : el("div", { class: "row" }, Object.entries(FILTERS).map(([key, [label]]) =>
       el("button", { ...press(filter === key), onclick: () => { filter = key; draw(); } }, label))));
   scrollTo(0, 0);
+  if (view === "saved") { drawSaved(); drawBar(); return; }
   const list = queue.filter(FILTERS[filter][1]);
   if (!list.length) {
     main.append(el("p", {}, queue.length ? "No papers match this filter."
@@ -325,6 +328,130 @@ function drawCards(list) {
     from = null;
     if (Math.abs(dx) > 80 && Math.abs(dx) > 2.5 * Math.abs(dy)) go(dx < 0 ? 1 : -1);
   }, { passive: true });
+  show();
+}
+
+// ---- Saved papers -------------------------------------------------------------------------
+// The list comes from the public site, which trails the private repo by a few minutes, so
+// changes sent from here are remembered for a while and shown on top of it.
+
+let edits = saved.get("edits", {});            // id -> {boards, star}, not sent yet
+let savedPapers = [];
+
+const sentEdits = () => Object.fromEntries(Object.entries(saved.get("sent-edits", {}))
+  .filter(([, e]) => Date.now() - e.at < 30 * 60 * 1000));
+
+function drawEditBar() {
+  const n = Object.keys(edits).length;
+  bar.hidden = !n;
+  const error = el("span", { class: "count small", role: "alert" }, `${n} change${n === 1 ? "" : "s"} not saved yet`);
+  const save = el("button", {
+    class: "primary",
+    onclick: async () => {
+      save.disabled = true;
+      const sending = edits;
+      try {
+        await send(Object.entries(sending).map(([id, e]) => ({ id, edit: true, ...e })));
+      } catch (err) {
+        error.textContent = err.message;
+        save.disabled = false;
+        return;
+      }
+      const at = Date.now();
+      saved.set("sent-edits", { ...sentEdits(),
+        ...Object.fromEntries(Object.entries(sending).map(([id, e]) => [id, { ...e, at }])) });
+      for (const p of savedPapers) if (sending[p.id]) Object.assign(p, sending[p.id]);
+      // Anything changed while sending stays for the next save
+      edits = Object.fromEntries(Object.entries(edits).filter(([id, e]) => sending[id] !== e));
+      saved.set("edits", edits);
+      drawEditBar();
+    },
+  }, "Save changes");
+  bar.replaceChildren(el("div", { class: "wrap" }, error, save));
+}
+
+async function drawSaved() {
+  const box = el("div", {}, el("p", { class: "muted" }, "Loading…"));
+  main.append(box);
+  let papers;
+  try {
+    const res = await fetch("../data/all.json", { cache: "no-cache" });
+    if (!res.ok) throw new Error();
+    papers = await res.json();
+  } catch {
+    box.replaceChildren(el("p", { class: "error" }, "Could not load the saved papers. Reload the page to try again."));
+    return;
+  }
+  const sent = sentEdits();
+  papers.forEach((p) => { if (sent[p.id]) Object.assign(p, { boards: sent[p.id].boards, star: sent[p.id].star }); });
+  savedPapers = papers;
+  let words = [], only = [], starred = false, shown = 50;
+  const list = el("div");
+  const count = el("p", { class: "small muted", role: "status" });
+  const now = (p) => edits[p.id] ?? { boards: p.boards, star: p.star };
+
+  const savedView = (p) => {
+    const node = el("article", { class: "paper" });
+    const update = (edit) => {
+      const e = structuredClone(now(p));
+      edit(e);
+      const same = e.star === p.star && [...e.boards].sort().join("|") === [...p.boards].sort().join("|");
+      const { [p.id]: _, ...others } = edits;
+      edits = same ? others : { ...others, [p.id]: e };
+      saved.set("edits", edits);
+      refresh();
+      drawEditBar();
+    };
+    const picker = boardPicker({
+      boards, title: "Categories", empty: "No categories", get: () => now(p).boards,
+      toggle: (b) => update((e) => { e.boards = e.boards.includes(b) ? e.boards.filter((x) => x !== b) : [...e.boards, b]; }),
+    });
+    const star = el("button", { class: "star", onclick: () => update((e) => { e.star = !e.star; }) }, "★ Journal club");
+    const remove = el("button", {
+      class: "later",
+      onclick: () => update((e) => {
+        const gone = !e.boards.length && !e.star;
+        Object.assign(e, gone ? { boards: p.boards, star: p.star } : { boards: [], star: false });
+      }),
+    }, "Remove");
+    const refresh = () => {
+      const e = now(p), gone = !e.boards.length && !e.star;
+      picker.refresh();
+      star.setAttribute("aria-pressed", String(e.star));
+      remove.setAttribute("aria-pressed", String(gone));
+      node.classList.toggle("skipped", gone);
+    };
+    node.append(
+      math(el("h2", {}, el("a", { href: absUrl(p.id), target: "_blank", rel: "noopener" }, p.title))),
+      el("p", { class: "small muted" }, shortAuthors(p.authors, 4)),
+      el("p", { class: "small muted" }, `${p.id} · added ${p.added.slice(0, 10)}`),
+      el("div", { class: "row" }, picker, star, remove));
+    refresh();
+    return node;
+  };
+  const show = () => {
+    const hits = papers.filter((p) => (!starred || now(p).star)
+      && (!only.length || now(p).boards.some((b) => only.includes(b)))
+      && words.every((w) => `${p.title} ${p.authors} ${p.id}`.toLowerCase().includes(w)));
+    count.textContent = `${hits.length} papers, newest first`;
+    list.replaceChildren(...hits.slice(0, shown).map(savedView));
+    if (hits.length > shown) list.append(el("button", { onclick: () => { shown += 50; show(); } }, "Show more"));
+  };
+  const onlyStars = el("button", {
+    class: "chip", "aria-pressed": "false",
+    onclick: () => { starred = !starred; onlyStars.setAttribute("aria-pressed", String(starred)); shown = 50; show(); },
+  }, "Starred only");
+  box.replaceChildren(
+    el("p", { class: "small muted" }, "Papers you just submitted appear here after a few minutes."),
+    el("input", {
+      type: "search", placeholder: "Search titles and authors", "aria-label": "Search saved papers",
+      oninput: (e) => { words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean); shown = 50; show(); },
+    }),
+    el("div", { class: "row" }, boardPicker({
+      boards, title: "Show categories", empty: "All categories", get: () => only,
+      toggle: (b) => { only = only.includes(b) ? only.filter((x) => x !== b) : [...only, b]; shown = 50; show(); },
+    }), onlyStars),
+    count, list);
   show();
 }
 
@@ -517,7 +644,7 @@ async function sync() {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && loadedAt && Date.now() - loadedAt > 30000
+  if (document.visibilityState === "visible" && view !== "saved" && loadedAt && Date.now() - loadedAt > 30000
     && !document.querySelector("dialog[open]")) sync();
 });
 
