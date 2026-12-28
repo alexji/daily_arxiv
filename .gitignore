@@ -1,0 +1,16 @@
+# Private: Feedly export (profile, full reading history)
+feedly*
+
+# Private or rebuilt locally: database, logs
+data/
+
+# Never commit credentials
+.env
+*.token
+
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.DS_Store
+.~/
