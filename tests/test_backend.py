@@ -1,5 +1,7 @@
 """Run with: python -m unittest discover tests"""
+import gzip
 import json
+import math
 import sys
 import tempfile
 import unittest
@@ -12,6 +14,7 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 import build_site  # noqa: E402
 import citations  # noqa: E402
 import ingest  # noqa: E402
+import predict  # noqa: E402
 from latex import to_text  # noqa: E402
 from merge_decisions import merge  # noqa: E402
 from store import Store  # noqa: E402
@@ -87,6 +90,23 @@ class Ingest(Base):
         self.assertEqual(len(found), 3)
         self.assertEqual([a["start"] for a in asked], [0, 2, 2])
         self.assertIn("submittedDate:[202612010000 TO 202612022359]", asked[0]["search_query"])
+
+
+class Predict(Base):
+    def test_scores_sort_and_suggest(self):
+        model = {"made": "v1", "labels": ["relevance", "IMF"], "intercepts": [-1, -1],
+                 "cutoffs": {"IMF": {"select": 0.8, "suggest": 0.5}},
+                 "blocks": {"title": {"mass function": [1, 5, 5]}, "text": {}, "authors": {"ji a": [1, 2, 0]},
+                            "categories": {}}}
+        (self.dir / "model").mkdir()
+        with gzip.open(self.dir / "model" / "model.json.gz", "wt") as f:
+            json.dump(model, f)
+        self.store.save_queue([paper("2612.00001", title="A mass function", authors="Alexander P. Ji (Chicago), B C")])
+        ingest.add_to_queue(self.store, [paper("2612.00002")])      # also scores the one already waiting
+        first, second = self.store.queue()
+        self.assertAlmostEqual(first["relevance"], 1 / (1 + math.exp(-6)), places=3)
+        self.assertEqual([(s["board"], s["select"]) for s in first["suggested"]], [("IMF", predict.PRESELECT)])
+        self.assertEqual(second["suggested"], [])
 
 
 class Merge(Base):

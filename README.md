@@ -7,8 +7,7 @@ ones I keep appear on a public [journal club page](https://alexji.com/daily_arxi
 - **`daily_arxiv_data`** (private) has the papers, skipped papers and waiting queue, and runs the
   nightly job.
 
-`PLAN.md` explains the design and `OPTIONS.md` the alternatives. Automatic board suggestions are not
-built yet; `scripts/predict.py` is where they will plug in.
+`PLAN.md` explains the design and `OPTIONS.md` the alternatives.
 
 ## Try it on this computer
 
@@ -65,6 +64,18 @@ GitHub.
 Discussions are on and the [giscus app](https://github.com/apps/giscus) is installed for this repo; the
 IDs are in `web/config.js`. Each paper's page has a comment box. Threads appear under Discussions >
 Announcements, where you can delete comments or lock a thread.
+
+### 6. Classifier
+
+On the Mac, about once a year (needs scikit-learn):
+
+```
+python scripts/fetch_skipped.py --from 2026-01-01 --to 2026-11-24   # "no" examples; needed once
+python scripts/train.py --data ../daily_arxiv_data                  # print accuracy on recent papers
+python scripts/train.py --data ../daily_arxiv_data --save           # train on everything and save
+```
+
+Then commit and push `../daily_arxiv_data`. The next nightly run scores everything in the queue.
 
 ## Everyday use
 

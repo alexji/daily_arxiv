@@ -82,9 +82,11 @@ def add_to_queue(store, found):
             known.add(p["id"])
             text = {k: to_text(p[k]) for k in ("title", "authors", "abstract")}
             fresh.append({**p, **text, "queued": now()})
-    if predict.annotate(fresh, store.root / "model"):
-        print("predictions added")
-    if fresh or not (store.root / "queue.json").exists():    # the triage page needs the file
+    before = [dict(p) for p in queue]
+    # Includes the papers already waiting, in case the model is new
+    if predict.annotate(queue + fresh, store.root / "model"):
+        print("predictions up to date")
+    if fresh or queue != before or not (store.root / "queue.json").exists():    # the triage page needs the file
         store.save_queue(queue + fresh)
     return len(fresh)
 

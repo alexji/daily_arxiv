@@ -94,20 +94,16 @@ out of the "no" examples, because you did not really skip them.
 
 **Check:** no missing titles or abstracts; board counts match Feedly.
 
-### 1. Classifier (postponed until the downloads finish)
+### 1. Classifier (built; not switched on yet)
 
-The rest is built to work without it. Until then the queue is sorted by arXiv category, with
-papers citing you first. It plugs in at `scripts/predict.py`.
-
-- `train.py`: TF-IDF on title, abstract, authors and arXiv categories, with one logistic
-  regression for "relevant" and one per board.
-- `predict.py`: scores new papers.
-- Test on the most recent six months, never on papers used for training.
-- Set each board's cutoff separately. Above it, the board is **pre-selected**; just below it, the
-  board is only **highlighted**. Weak boards such as Galaxies will mostly highlight.
-- Try SPECTER2 embeddings only if small boards do poorly.
-
-**Check:** beats the titles-only result (top 20% of the feed holds 81% of your papers).
+- `train.py`: TF-IDF on title, abstract, authors and arXiv categories, with one logistic regression
+  for "will I save this" and one per board. Trained on 7,746 saved and 18,384 skipped papers.
+- `predict.py`: scores the queue in the nightly job, using only the standard library.
+- Trained through August 2026 and tested on September to November: the top 20% of the feed holds
+  84% of the saved papers, the top 30% holds 92%.
+- Boards are harder. Suggestions are right 35% of the time and find 63% of the boards; the stricter
+  pre-select cutoff is right 67% of the time and finds 24%. So boards are only suggested unless
+  `PRESELECT` in `predict.py` is turned on.
 
 ### 2. Nightly job and back-dating (built, not yet running on GitHub)
 
